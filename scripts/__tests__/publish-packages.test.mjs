@@ -18,6 +18,7 @@ import {
   isPublishableName,
   assertAliasable,
   assertLocalDepsResolvable,
+  assertPackageProvenance,
 } from '../publish-packages.mjs'
 
 test('aliasFor maps the canonical scope onto the owner scope', () => {
@@ -359,4 +360,37 @@ test('does not mutate the input manifest', () => {
   rewriteForPublish(pkg, { '@fuzefront/design-system': '1.0.0' })
   assert.equal(pkg.name, '@fuzefront/i18n')
   assert.deepEqual(pkg.dependencies, { '@fuzefront/design-system': '^1.0.0' })
+})
+
+
+test('published manifest links to FuzeFront after org migration', () => {
+  const out = rewriteForPublish({
+    name: '@fuzefront/thing',
+    version: '1.0.0',
+    repository: {
+      type: 'git',
+      url: 'git+https://github.com/izzywdev/FuzeFront.git',
+      directory: 'packages/thing',
+    },
+  }, {})
+  assert.equal(out.repository.url, 'git+https://github.com/FuzeOne/FuzeFront.git')
+  assert.equal(out.repository.directory, 'packages/thing')
+})
+
+test('existing packages must be linked to this repository', () => {
+  const expected = 'FuzeOne/FuzeFront'
+  assert.doesNotThrow(() => assertPackageProvenance(
+    '@fuzeone/fuzefront-thing',
+    { repository: { full_name: expected } }, expected
+  ))
+  assert.throws(() => assertPackageProvenance(
+    '@fuzeone/fuzefront-thing',
+    { repository: { full_name: 'FuzeOne/other' } }, expected
+  ), /refusing to skip/)
+  assert.throws(() => assertPackageProvenance(
+    '@fuzeone/fuzefront-thing', {}, expected
+  ), /no repository/)
+  assert.throws(() => assertPackageProvenance(
+    '@fuzeone/fuzefront-thing', {}, ''
+  ), /GITHUB_REPOSITORY/)
 })
