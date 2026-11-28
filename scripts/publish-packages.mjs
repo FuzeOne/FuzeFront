@@ -258,8 +258,9 @@ export function filterTargets(targets, only) {
 }
 
 /**
- * Rewrite a manifest for publication: alias its own name, alias every in-family
- * dependency, and turn local specifiers into real version ranges.
+ * Rewrite a manifest for publication: alias its own name, point in-family
+ * dependencies at the owner scope with npm aliases under their original keys,
+ * and turn local specifiers into real version ranges.
  *
  * Exported so the tests can assert the transform without publishing anything.
  */
@@ -275,9 +276,9 @@ export function rewriteForPublish(pkg, versionByName) {
         rewritten[name] = spec
         continue
       }
+      let range = spec
       if (LOCAL_PROTOCOL.test(spec)) {
-        // `file:../../packages/identity` means nothing to a consumer. Pin the
-        // target's actual version, or the published tarball is uninstallable.
+        // A local path cannot be published; use the target workspace's version.
         const version = versionByName[name]
         if (!version) {
           throw new Error(
@@ -285,10 +286,11 @@ export function rewriteForPublish(pkg, versionByName) {
               `${name} is not a publishable workspace — a consumer could never resolve it`
           )
         }
-        rewritten[alias] = `^${version}`
-      } else {
-        rewritten[alias] = spec
+        range = `^${version}`
       }
+      // Keep the canonical key: emitted JS and .d.ts still import this name.
+      // npm installs the new owner-scoped package under that key.
+      rewritten[name] = alias === name ? range : `npm:${alias}@${range}`
     }
     out[field] = rewritten
   }
