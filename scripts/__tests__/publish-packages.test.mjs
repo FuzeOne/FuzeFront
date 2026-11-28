@@ -245,10 +245,10 @@ test('assertLocalDepsResolvable passes the real workspace set', () => {
   assert.doesNotThrow(() => assertLocalDepsResolvable(targets))
 })
 
-test('rewrites in-family dependencies, not just the package name', () => {
+test('preserves emitted import names while fetching owner-scoped dependencies', () => {
   // The bug this prevents: a published @fuzeone/fuzefront-chat-ui whose
-  // dependencies still name @fuzefront/chat-client. That name resolves to
-  // nothing on any registry, so the package installs for nobody.
+  // emitted JavaScript still imports @fuzefront/chat-client. npm must install
+  // the new owner-scoped package under that original import name.
   const out = rewriteForPublish(
     {
       name: '@fuzefront/chat-ui',
@@ -259,7 +259,7 @@ test('rewrites in-family dependencies, not just the package name', () => {
   )
   assert.equal(out.name, '@fuzeone/fuzefront-chat-ui')
   assert.deepEqual(out.dependencies, {
-    '@fuzeone/fuzefront-chat-client': '^1.1.0',
+    '@fuzefront/chat-client': 'npm:@fuzeone/fuzefront-chat-client@^1.1.0',
     react: '^19.2.0',
   })
 })
@@ -279,7 +279,7 @@ test('turns local specifiers into a real version range', () => {
     { '@izzywdev/fuzefront-identity': '1.0.0' }
   )
   assert.deepEqual(out.dependencies, {
-    '@fuzeone/fuzefront-identity': '^1.0.0',
+    '@izzywdev/fuzefront-identity': 'npm:@fuzeone/fuzefront-identity@^1.0.0',
   })
 })
 
@@ -296,7 +296,7 @@ test('rewrites peerDependencies too', () => {
     { '@fuzefront/design-system': '1.0.0' }
   )
   assert.deepEqual(out.peerDependencies, {
-    '@fuzeone/fuzefront-design-system': '^1.0.0',
+    '@fuzefront/design-system': 'npm:@fuzeone/fuzefront-design-system@^1.0.0',
     react: '^19.0.0',
   })
 })
