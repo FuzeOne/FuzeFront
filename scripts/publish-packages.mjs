@@ -265,7 +265,16 @@ export function filterTargets(targets, only) {
  * Exported so the tests can assert the transform without publishing anything.
  */
 export function rewriteForPublish(pkg, versionByName) {
-  const out = { ...pkg, name: aliasFor(pkg.name) }
+  const out = {
+    ...pkg,
+    name: aliasFor(pkg.name),
+    // Link every newly published package to the repository that owns this release.
+    repository: {
+      ...(typeof pkg.repository === 'object' ? pkg.repository : {}),
+      type: 'git',
+      url: 'git+https://github.com/FuzeOne/FuzeFront.git',
+    },
+  }
   for (const field of DEP_FIELDS) {
     const deps = pkg[field]
     if (!deps) continue
@@ -310,6 +319,45 @@ function alreadyPublished(name, version) {
   } catch {
     return false
   }
+}
+
+/** Refuse to trust an existing org package unless GitHub links it to this repo. */
+export function assertPackageProvenance(name, metadata, expectedRepository) {
+  if (!expectedRepository) {
+    throw new Error('GITHUB_REPOSITORY is required to verify package provenance')
+  }
+  const linkedRepository = metadata?.repository?.full_name
+  if (linkedRepository?.toLowerCase() !== expectedRepository.toLowerCase()) {
+    throw new Error(
+      `${name}: existing package is linked to ${linkedRepository ?? 'no repository'}, ` +
+        `not ${expectedRepository}; refusing to skip or trust this version`
+    )
+  }
+}
+
+function verifyExistingPackage(name) {
+  const token = process.env.GITHUB_TOKEN
+  if (!token) throw new Error('GITHUB_TOKEN is required to verify package provenance')
+  const packageName = encodeURIComponent(name.slice(`${OWNER_SCOPE}/`.length))
+  let metadata
+  try {
+    metadata = JSON.parse(
+      execFileSync(
+        'curl',
+        [
+          '--fail', '--silent', '--show-error',
+          '--header', 'Accept: application/vnd.github+json',
+          '--header', `Authorization: Bearer ${token}`,
+          `https://api.github.com/orgs/FuzeOne/packages/npm/${packageName}`,
+        ],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+      )
+    )
+  } catch {
+    // An inaccessible package is not proof of provenance. Fail closed.
+    throw new Error(`${name}: cannot verify existing package provenance`)
+  }
+  assertPackageProvenance(name, metadata, process.env.GITHUB_REPOSITORY)
 }
 
 // Only run the publish loop when invoked as a script. Importing this module
@@ -390,6 +438,7 @@ function main() {
     }
 
     if (alreadyPublished(rewritten.name, pkg.version)) {
+      verifyExistingPackage(rewritten.name)
       skipped.push(target)
       console.log(`  = ${target} already published — skipping`)
       continue
@@ -411,6 +460,7 @@ function main() {
       // 409. That is a race, not a fault — if the version is in the registry now,
       // the release succeeded and whose upload won does not matter.
       if (alreadyPublished(rewritten.name, pkg.version)) {
+        verifyExistingPackage(rewritten.name)
         skipped.push(target)
         console.log(
           `  = ${target} published concurrently by another job — treating as done`
