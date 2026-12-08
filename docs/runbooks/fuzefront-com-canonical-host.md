@@ -68,7 +68,7 @@ This repo holds **no** Cloudflare credential — DNS is FuzeInfra's Terraform pl
 firing a `repository_dispatch`, and `deploy/terraform/node-requests.json` declares
 compute nodes, not DNS). So the second half cannot be done from here. It is two
 changes, both in FuzeInfra, mirroring exactly how `app.fuzefront.com` is already
-wired (izzywdev/FuzeInfra#43):
+wired (FuzeOne/FuzeInfra#43):
 
 1. **Replace the `www.fuzefront.com` DNS record.** It is currently an unproxied
    CNAME to `d27hi5funhy3o7.cloudfront.net`. It becomes a **proxied** CNAME to the

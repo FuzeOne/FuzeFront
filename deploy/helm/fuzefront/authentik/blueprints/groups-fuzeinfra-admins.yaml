@@ -18,8 +18,8 @@
 # if Google federation breaks.
 #
 # THIS GROUP NAME IS A CONTRACT. It is consumed by:
-#   - Grafana  — grafana.oidc.roleAttributePath  (izzywdev/FuzeInfra values.yaml)
-#   - ArgoCD   — policy.csv in argocd-rbac-cm    (izzywdev/FuzeInfra)
+#   - Grafana  — grafana.oidc.roleAttributePath  (FuzeOne/FuzeInfra values.yaml)
+#   - ArgoCD   — policy.csv in argocd-rbac-cm    (FuzeOne/FuzeInfra)
 # Renaming it silently demotes every admin to the lowest role rather than
 # failing loudly. Rename in lockstep across all three repos' worth of config.
 version: 1

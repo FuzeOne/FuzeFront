@@ -5,7 +5,7 @@
  * Authentik `client_credentials` OAuth2 application whose access tokens carry
  * the claims the A2A authorization model needs.
  *
- * Background (izzywdev/FuzeFront#364, FuzeAgent#93 GO-LIVE §1b):
+ * Background (FuzeOne/FuzeFront#364, FuzeAgent#93 GO-LIVE §1b):
  * A2A's frozen contract (`agent-templates/contracts/a2a/v1/authz.md §2`)
  * validates a caller by standard stateless JWT: check `iss`, check `aud`, then
  * read a claim → resolve the caller's repo name and check it against the

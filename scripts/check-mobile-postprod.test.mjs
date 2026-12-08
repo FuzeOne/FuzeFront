@@ -7,7 +7,7 @@ const json = (value) => new Response(JSON.stringify(value), { headers: { 'Conten
 const fixture = (overrides = {}) => (url) => {
   const path = new URL(url).pathname
   if (url in overrides) return Promise.resolve(overrides[url])
-  if (path === '/repos/izzywdev/FuzeAgent') return Promise.resolve(json({ default_branch: 'main' }))
+  if (path === '/repos/FuzeOne/FuzeAgent') return Promise.resolve(json({ default_branch: 'main' }))
   if (path.endsWith('/actions/workflows')) return Promise.resolve(json({ workflows: [{ path: '.github/workflows/build-android-apk.yml', state: 'active' }] }))
   if (path.endsWith('/releases')) return Promise.resolve(json([{ draft: false, tag_name: 'android-v2', target_commitish: 'main', assets: [{ name: 'app.apk', size: 42 }] }]))
   if (path === '/') return Promise.resolve(new Response('<html><body>FuzeAgent</body></html>', { headers: { 'Content-Type': 'text/html' } }))
@@ -43,7 +43,7 @@ test('rejects SPA fallback HTML from the backend health URL', async () => {
 
 test('rejects an empty APK or a release targeting another branch', async () => {
   const result = await inspectProduct(product, fixture({
-    'https://api.github.com/repos/izzywdev/FuzeAgent/releases?per_page=30': json([{ draft: false, target_commitish: 'feature', assets: [{ name: 'app.apk', size: 0 }] }]),
+    'https://api.github.com/repos/FuzeOne/FuzeAgent/releases?per_page=30': json([{ draft: false, target_commitish: 'feature', assets: [{ name: 'app.apk', size: 0 }] }]),
   }))
   assert.equal(result.checks.apk.ok, false)
 })
@@ -68,9 +68,9 @@ test('uses product-specific workflow and APK identity for monorepo products', as
     apkAssetPrefix: 'fuzequality-android-',
   }
   const request = fixture({
-    'https://api.github.com/repos/izzywdev/FuzeFront': json({ default_branch: 'master' }),
-    'https://api.github.com/repos/izzywdev/FuzeFront/actions/workflows?per_page=100': json({ workflows: [{ path: nested.workflowPath, state: 'active' }] }),
-    'https://api.github.com/repos/izzywdev/FuzeFront/releases?per_page=30': json([
+    'https://api.github.com/repos/FuzeOne/FuzeFront': json({ default_branch: 'master' }),
+    'https://api.github.com/repos/FuzeOne/FuzeFront/actions/workflows?per_page=100': json({ workflows: [{ path: nested.workflowPath, state: 'active' }] }),
+    'https://api.github.com/repos/FuzeOne/FuzeFront/releases?per_page=30': json([
       { draft: false, tag_name: 'android-v1', target_commitish: 'master', assets: [{ name: 'com-fuzefront-app-android-1.apk', size: 42 }] },
       { draft: false, tag_name: 'fuzequality-android-v1', target_commitish: 'master', assets: [{ name: 'fuzequality-android-1.apk', size: 84 }] },
     ]),

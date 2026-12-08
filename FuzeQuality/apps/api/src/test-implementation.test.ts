@@ -4,7 +4,7 @@ import { buildImplementationManifest, implementationIdempotencyKey } from './tes
 
 const repository = {
   id: 'b4908e35-8a57-4c13-9366-489ec59071fe', owner: 'izzywdev', name: 'FuzeFront',
-  canonicalUrl: 'https://github.com/izzywdev/FuzeFront', defaultBranch: 'master',
+  canonicalUrl: 'https://github.com/FuzeOne/FuzeFront', defaultBranch: 'master',
   kind: 'mixed', enabled: true, includeGlobs: [], excludeGlobs: [], jiraProjects: [],
   jiraBindings: [], lastScanStatus: 'complete',
 } satisfies Repository

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://github.com/izzywdev/FuzeSDLC/governance/data-contract.schema.json",
+  "$schema": "https://github.com/FuzeOne/FuzeSDLC/governance/data-contract.schema.json",
   "service": "selection-list-service",
   "owns": ["front_sl", "front_sli"],
   "emits": [
@@ -92,6 +92,13 @@
     },
     {
       "column": "selection_list_org_quota.organization_id",
+      "targetType": "org",
+      "validation": "L1",
+      "mode": "warn",
+      "onDelete": "cascade"
+    },
+    {
+      "column": "selection_list_rollout_marks.organization_id",
       "targetType": "org",
       "validation": "L1",
       "mode": "warn",

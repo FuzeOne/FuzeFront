@@ -52,7 +52,7 @@ metadata:
 spec:
   project: fuzefront
   source:
-    repoURL: https://github.com/izzywdev/FuzeFront.git
+    repoURL: https://github.com/FuzeOne/FuzeFront.git
     targetRevision: master
     path: deploy/argocd/applications
     directory:
