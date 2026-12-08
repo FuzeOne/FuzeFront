@@ -136,7 +136,9 @@ portal-level link (portal → identity tenant) is not in #434's scope and is sli
 ## 4. Per-portal app catalog (EPIC-12)
 
 - A portal's catalog is the set of apps entitled to it (`portal_apps`, applications-service). Catalog
-  mode `inherit` shows the root catalog; `custom` shows only the portal's entitlements.
+  mode `inherit` shows the root catalog; `custom` shows only the portal's entitlements. **Target, not
+  current:** no reader implements `inherit` today (only security-service stores the mode), so every non-root
+  portal is effectively `custom`; the reader branch is slice 5, ahead of portal-scoped sessions (slice 7).
 - The catalog is filtered by the session's portal claim (`resolvePortalCatalogContext`). Visibility is
   not authorization: install/launch stays a Permit decision.
 - `portal_apps.portal_id` must become a **typed reference** to the portal (a `prt_` id over the portal
@@ -185,7 +187,7 @@ in the same transaction as the state change, never a direct producer call:
 |---|---|---|
 | portal created | `identity.org.created` **and** `portal.created` | the org is an org; `portal.created` is what makes it a *portal* to consumers. `portalId` is the organization id. |
 | portal suspended / resumed | `identity.org.updated` (post-update snapshot, `isActive` flipped) | a suspension *is* an org deactivation; consumers that already project `identity.org.updated` (selection-list-service, `services/selection-list-service/src/events/consumer.ts:39`) react with no new code. A dedicated `portal.status.changed` (envelope v2) follows when a consumer needs the portal-level status vocabulary. |
-| portal attributes set (on create) or changed (branding / domains / catalog mode / billing mode / identity tenant) | `portal.updated` (envelope v2, new): a **full attribute snapshot**, emitted in the create transaction as well as on every change | slice 2. `portal.created` (`shared/src/kafka/schemas/portal.created.ts:12-18`) carries only `portalId`, `slug`, `organizationId`, `ownerEmail`, `status` — no branding or domains — so without a snapshot on create, a projection could never initialise the boot payload of a portal whose attributes are never edited. Needs the Python mirror in `packages/events-py` (gate-event-envelope parity). |
+| portal attributes set (on create) or changed (branding / domains / catalog mode / billing mode / identity tenant) | `portal.updated` (envelope v2, new): a **full attribute snapshot**, emitted in the create transaction as well as on every change | slice 3. `portal.created` (`shared/src/kafka/schemas/portal.created.ts:12-18`) carries only `portalId`, `slug`, `organizationId`, `ownerEmail`, `status` — no branding or domains — so without a snapshot on create, a projection could never initialise the boot payload of a portal whose attributes are never edited. Needs the Python mirror in `packages/events-py` (gate-event-envelope parity). |
 
 Payload ids follow the convention every `identity.*` schema already uses: bare storage-form UUIDs
 (`shared/src/kafka/schemas/identity.org.created.ts:13-21`), keyed by `ref_index` in storage form
@@ -223,7 +225,7 @@ Consequences, each observable today:
   authorization.
 - **Defect:** the host backend's `/api/v1/admin/portals` gate, with `fuzefront.platform.portals-directory`
   OFF, is `requireRole(['admin'])` (`backend/src/routes/adminPortals.ts:205`) — a JWT role-claim check, not
-  Permit. It goes away with the legacy write path (slice 5), not by patching the role check.
+  Permit. It goes away with the legacy write path (slice 6), not by patching the role check.
 
 ---
 
@@ -231,7 +233,7 @@ Consequences, each observable today:
 
 | Flag | Type | Gates | State |
 |---|---|---|---|
-| `fuzefront.platform.multi-tenant-portals` | release | master switch: portal resolution, boot endpoint, session binding, and the **security-service** portal CRUD (`backend/security/src/routes/portals.ts:73-84`, 404 when OFF). It does **not** gate the legacy host-backend writer: `/api/v1/admin/portals` is mounted unconditionally (`backend/src/index.ts:378`) and its create/patch/suspend/resume handlers (`backend/src/routes/adminPortals.ts:323-433`) check only authentication + authorization, so portals can be created through it with the master switch OFF. Retired with that writer in slice 5. | default OFF; enabled 100% in prod (`.github/workflows/prod-unleash-ops.yml:193`, owner decision 2026-09-20) |
+| `fuzefront.platform.multi-tenant-portals` | release | master switch: portal resolution, boot endpoint, session binding, and the **security-service** portal CRUD (`backend/security/src/routes/portals.ts:73-84`, 404 when OFF). It does **not** gate the legacy host-backend writer: `/api/v1/admin/portals` is mounted unconditionally (`backend/src/index.ts:378`) and its create/patch/suspend/resume handlers (`backend/src/routes/adminPortals.ts:323-433`) check only authentication + authorization, so portals can be created through it with the master switch OFF. Retired with that writer in slice 6. | default OFF; enabled 100% in prod (`.github/workflows/prod-unleash-ops.yml:193`, owner decision 2026-09-20) |
 | `fuzefront.platform.portal-domains` | release | custom-domain attach / status / detach | default OFF |
 | `fuzefront.platform.portals-directory` | release | `/portals` directory + its response fields (not the legacy writes) | default OFF; enabled in prod |
 | `fuzefront.apps.portal-catalog` | release | per-portal catalog filter + catalog admin | default OFF; enabled in prod |
@@ -292,30 +294,33 @@ the target or a family standard.
 
 Measured by searching `backend/`, `services/` and `packages/` sources (tests and migrations excluded) for
 `db('portals')`, `portal_domains`, `home_portal_id`, `portal_apps` and `ROOT_PORTAL_ID`. Every row must be
-migrated (slice 4) before the legacy tables or writer are retired (slice 5); an org-tree portal is invisible
+migrated (slice 5) before the legacy tables or writer are retired (slice 6); an org-tree portal is invisible
 to all of them today.
 
 | Reader | What it reads / holds | Effect on an org-tree portal today | Slice |
 |---|---|---|---|
-| host resolver + boot + `/current` (`backend/src/repositories/portalRepository.ts:328-363`, `middleware/portalContext.ts`, `routes/portal.ts`) | `portals`, `portal_domains` | never resolves; no branding | 2 |
-| host auth binding (`backend/src/middleware/auth.ts:154-253`) | compares the `portalId` claim with `req.portal.id` (legacy id) | claimless sessions only; tenant hosts 401 | 2, 7 |
+| host resolver + boot + `/current` (`backend/src/repositories/portalRepository.ts:328-363`, `middleware/portalContext.ts`, `routes/portal.ts`) | `portals`, `portal_domains` | never resolves; no branding | 3 |
+| host auth binding (`backend/src/middleware/auth.ts:154-253`) | compares the `portalId` claim with `req.portal.id` (legacy id) | claimless sessions only; tenant hosts 401 | 3, 7 |
 | host login / cross-portal rejection (`backend/src/routes/auth.ts:112-201`) | `users.home_portal_id`, legacy portal row | not routed in prod (`/api/auth` → security-service) | 7 |
-| host scoping (`backend/src/utils/scopeToPortal.ts`, `routes/organizations.ts:727-733`, `routes/users.ts:75-80`) | `users.home_portal_id` → `portals.id` | org-tree members unscoped | 4 |
-| invitation portal binding (`backend/src/routes/invitations.ts:78-87`, `:220-221`; `routes/organizations.ts:1041-1094`) | `organization_invitations.portal_id` → `portals.id` (migration 020) | binds to no portal | 3, 4 |
-| legacy writers (`routes/adminPortals.ts`, `services/portalProvisioning.ts`, `services/ensureMendysPortal.ts`) | write `portals`, `portal_domains`, `portal_provisioning` | separate fleet; Mendys exists only here | 3, 5 |
-| teardown consumer (`backend/src/services/portalTeardown.ts:69-105`) | `portals`, `portal_domains` by `organization_id` | deleting an org-tree portal tears down nothing | 4 |
-| applications catalog admin (`backend/applications/src/routes/portal-catalog.ts:71-85`) | `db('portals')` by id; Permit on `portal.organization_id` | **404** on every catalog route | 4 |
-| applications catalog context (`backend/applications/src/app-registry/portalContext.ts:80-91`) | `db('portals').where('is_root')` | root id is the legacy `prt_fuzefront` | 4, 7 |
-| applications list filter (`backend/applications/src/app-registry/service.ts:537-543`, `catalog.ts`) | `portal_apps.portal_id` = the claim | no entitlements can exist for it | 3, 4 |
-| `portal_apps` schema (`007_create_portal_apps_table.ts:40-45`, `backend/applications/src/index.ts:253`) | FK → `portals.id`; boot waits for the table | cannot be referenced | 4 |
-| portal-admin console client (`packages/portal-admin-ui/src/api/portalConsoleClient.ts:31`, `:232-234`) | passes a portal id to the catalog API | follows the session's (legacy) id | 4, 7 |
+| host scoping (`backend/src/utils/scopeToPortal.ts`, `routes/organizations.ts:727-733`, `routes/users.ts:75-80`) | `users.home_portal_id` → `portals.id` | org-tree members unscoped | 5 |
+| invitation portal binding (`backend/src/routes/invitations.ts:78-87`, `:220-221`; `routes/organizations.ts:1041-1094`) | `organization_invitations.portal_id` → `portals.id` (migration 020) | binds to no portal | 4, 5 |
+| legacy writers (`routes/adminPortals.ts`, `services/portalProvisioning.ts`, `services/ensureMendysPortal.ts`) | write `portals`, `portal_domains`, `portal_provisioning` | separate fleet; Mendys exists only here | 4, 6 |
+| teardown consumer (`backend/src/services/portalTeardown.ts:69-105`) | `portals`, `portal_domains` by `organization_id` | deleting an org-tree portal tears down nothing | 5 |
+| applications catalog admin (`backend/applications/src/routes/portal-catalog.ts:71-85`) | `db('portals')` by id; Permit on `portal.organization_id` | **404** on every catalog route | 5 |
+| applications catalog context (`backend/applications/src/app-registry/portalContext.ts:80-91`) | `db('portals').where('is_root')` | root id is the legacy `prt_fuzefront` | 5, 7 |
+| applications list filter (`backend/applications/src/app-registry/service.ts:537-543`, `catalog.ts`) | `portal_apps.portal_id` = the claim | no entitlements can exist for it | 4, 5 |
+| `portal_apps` schema (`007_create_portal_apps_table.ts:40-45`, `backend/applications/src/index.ts:253`) | FK → `portals.id`; boot waits for the table | cannot be referenced | 5 |
+| portal-admin console client (`packages/portal-admin-ui/src/api/portalConsoleClient.ts:31`, `:232-234`) | passes a portal id to the catalog API | follows the session's (legacy) id | 5, 7 |
 
 ---
 
 ## 11. Slice plan
 
-Ordered. Each slice is one PR, behind its own default-OFF `fuzefront.portal.*` flag, tests both flag
-states, and is independently valuable. UI slices need approved frames first.
+Ordered. Each slice is one PR (slice 5 is one PR per owning service), behind its own default-OFF
+`fuzefront.portal.*` flag, tests both flag states, and is independently valuable. UI slices need approved
+frames first. The **prerequisites table** after the list is the ordering contract: every schema, table,
+event or reader a slice depends on must be provided by an earlier slice or by code already on `master`.
+A new slice is not added to this plan without a row there.
 
 1. **Org-tree portal lifecycle events** *(backend, security-service)* — flag
    `fuzefront.portal.lifecycle-events`. In the same transaction as the state change, through the outbox:
@@ -329,60 +334,75 @@ states, and is independently valuable. UI slices need approved frames first.
    `portal.created`, and selection-list-service's org projection and platform guard consume
    `identity.org.updated.isActive`. Every later slice (the host backend's projection, retiring the legacy
    writer) consumes these events, so they come first.
-2. **Host-backend resolution read model from events** *(backend, two services)* — (a) security-service adds
-   `portal.updated` (envelope v2, Python mirror) carrying the full attribute snapshot (branding, domains,
-   catalog mode, billing mode, status), emitted in the create transaction and on every attribute change —
-   `portal.created` alone cannot initialise the boot payload, it has no branding or domains. (b) The host
-   backend consumes `portal.created` / `portal.updated` / `identity.org.updated` (it already runs a consumer
-   for `ref_index`), upserting by snapshot with a version guard, so an org-tree portal resolves at its
-   platform subdomain with its own branding and its suspension blocks it. (c) Bootstrap for portals that
-   existed before (a): a one-shot owner-mediated backfill — security-service re-emits a `portal.updated`
-   snapshot for every existing portal through the outbox (an internal, Permit-gated admin operation), so the
-   projection is never seeded by reading another service's tables. Adds the verified-only and
-   platform-host-only-fallback rules (§2).
-3. **Adopt legacy portal records into the org tree** *(backend, one-shot migration + mapping)* — must land
-   before any consumer stops reading `portals` and before the legacy writer is retired. Legacy portals are
-   not org-tree portals: `provisionPortal` mints a portal UUID **separate** from the org UUID
-   (`backend/src/services/portalProvisioning.ts:365` vs `:399`) and writes no `organization_portal_attributes`
-   row, which the security routes inner-join (`backend/security/src/routes/portals.ts:149-152`) — so today a
-   legacy portal is invisible to the contract-of-record API, and `ensureMendysPortal` does the same
-   (`backend/src/services/ensureMendysPortal.ts:146-161`). For every non-root `portals` row: (a) security-service
-   creates the `organization_portal_attributes` row for `portals.organization_id` from the legacy branding /
-   billing mode / owner email / status / `identity_mode`, and adopts its `portal_domains` (verification and
-   TLS status preserved) — executed by the owner through its own write path and outbox, emitting the slice 2
-   snapshot, never by another service writing its tables; (b) a durable **legacy-id map**
-   `legacy_portal_id → organization_id` (the root's `prt_fuzefront` maps to `ROOT_ORG_ID`) published with
-   the snapshot, so every holder of a legacy id can translate; (c) every stored legacy portal id is
-   rewritten by its owning service using the map — `portal_apps.portal_id` (applications), `users.home_portal_id`
-   (retargeted to org ancestry per EPIC-17-S7, not merely remapped) and `organization_invitations.portal_id`
-   (identity) — the same FK set migration 024 enumerates (`024_portal_typeid_backfill.ts:62-69`); (d) live
-   sessions carrying a legacy `portalId` claim keep working through a dual-accept window in the readers until
-   they expire. Idempotent and resumable; a dry-run report lists every unmappable row before anything moves.
-4. **Move every reader off the legacy `portals` table** *(backend, per service)* — each service consumes the
-   portal snapshot events into its own projection keyed by the portal org UUID instead of reading the host
-   backend's table. The complete reader inventory is §10a; the non-obvious ones:
-   - **applications-service catalog admin:** `loadPortalAndAuthorize` loads `db('portals')` by id
-     (`backend/applications/src/routes/portal-catalog.ts:71-85`), so every org-tree portal 404s on
-     `/portals/:portalId/catalog`. Replace it with a lookup in applications-service's own portal projection
-     and keep the Permit portal-admin check, on the portal **org UUID**. Same for `getRootPortalId`
-     (`backend/applications/src/app-registry/portalContext.ts:80-91`, `db('portals').where('is_root')`),
-     the `portal_apps.portal_id` FK and the boot-time `waitForTable('portals')`
-     (`007_create_portal_apps_table.ts:40-45`, `backend/applications/src/index.ts:253`): drop the FK and
-     declare the reference in a `data-contract.json` with L1 checking.
-   - **host backend scoping:** `scopeToPortal` / `home_portal_id` (`backend/src/utils/scopeToPortal.ts`,
-     `backend/src/routes/organizations.ts:727-733`, `backend/src/routes/users.ts:75-80`) and invitation
-     portal binding (`backend/src/routes/invitations.ts:220-221`, `organizations.ts:1041-1094`) switch to the
-     org-ancestry derivation.
-   - **portal teardown:** `portalTeardown` already reacts to `identity.org.deleted` but deletes legacy rows
-     (`backend/src/services/portalTeardown.ts:69-105`); it operates on the projection instead.
-5. **Retire the legacy write path** *(backend + UI)* — only after 3 and 4. `/api/v1/admin/portals` writes move
-   behind the security contract; `provisionPortal`'s domain / Authentik brand / redirect / owner-invite steps
-   become saga steps triggered by `portal.created`; the direct `portal.created` publish and
-   `ensureMendysPortal`'s direct inserts go (Mendys is adopted in 3). Consoles converge (needs frames for the
-   merged console). The `portals` / `portal_domains` tables are dropped once §10a has no reader left.
-6. **Security-owned domain bindings** *(backend)* — a security-service domains table (many per portal,
-   verification + TLS status), carried in the `portal.updated` snapshot introduced in slice 2, custom-domain
-   status persisted (EPIC-16).
+2. **Security-owned domain bindings** *(backend, security-service)* — a security-service domains table
+   (many per portal; verification status and TLS status per binding; EPIC-16 custom-domain status
+   persisted), with `organization_portal_attributes.custom_domain`
+   (`016_create_organization_portal_attributes.ts:70`, a single nullable string with no verification or TLS
+   state) migrated into it. It comes **before** the snapshot and the legacy adoption because both need
+   somewhere to put a domain's verification and TLS state: without it, adopting the legacy `portal_domains`
+   rows (slice 4) would silently drop that state, and the verified-only resolution rule (§2) would have
+   nothing to read.
+3. **`portal.updated` snapshot + host-backend resolution read model** *(backend, two services)* — (a)
+   security-service adds `portal.updated` (envelope v2, Python mirror) carrying the full attribute snapshot
+   (branding, the slice 2 domain bindings, catalog mode, billing mode, status), emitted in the create
+   transaction and on every attribute change — `portal.created` alone cannot initialise the boot payload, it
+   has no branding or domains. (b) The host backend consumes `portal.created` / `portal.updated` /
+   `identity.org.updated` (it already runs a consumer for `ref_index`), upserting by snapshot with a version
+   guard, so an org-tree portal resolves at its platform subdomain with its own branding and its suspension
+   blocks it. (c) Bootstrap for portals that existed before (a): a one-shot owner-mediated backfill —
+   security-service re-emits a `portal.updated` snapshot for every existing portal through the outbox (an
+   internal, Permit-gated admin operation), so the projection is never seeded by reading another service's
+   tables. Adds the verified-only and platform-host-only-fallback rules (§2).
+4. **Adopt legacy portal records into security-service** *(backend, security-service, one-shot + map)* —
+   legacy portals are not org-tree portals: `provisionPortal` mints a portal UUID **separate** from the org
+   UUID (`backend/src/services/portalProvisioning.ts:365` vs `:399`) and writes no
+   `organization_portal_attributes` row, which the security routes inner-join
+   (`backend/security/src/routes/portals.ts:149-152`) — so today a legacy portal is invisible to the
+   contract-of-record API, and `ensureMendysPortal` does the same
+   (`backend/src/services/ensureMendysPortal.ts:146-161`). For every non-root `portals` row, executed by the
+   owner through its own write path and outbox (never by another service writing its tables): (a) create the
+   `organization_portal_attributes` row for `portals.organization_id` from the legacy branding / billing mode
+   / owner email / status / `identity_mode`, with **`app_catalog_mode = 'custom'`** — the legacy model has no
+   catalog mode and its readers already show a non-root portal only its `portal_apps` rows, so `custom` is
+   the mode that preserves today's behaviour (the security API's own default is `inherit`,
+   `portals.ts:267`); (b) adopt its `portal_domains` into the slice 2 table with verification and TLS status
+   preserved; (c) emit the slice 3 snapshot; (d) publish a durable **legacy-id map**
+   `legacy_portal_id → organization_id` (the root's `prt_fuzefront` maps to `ROOT_ORG_ID`). This slice
+   rewrites **no** consumer's stored ids — those still have foreign keys into `portals.id` and move in
+   slice 5. Idempotent and resumable; a dry-run report lists every unmappable row before anything moves.
+5. **Per-service cutover off the legacy `portals` table** *(backend, one coordinated PR per owning
+   service)* — each service, in **one** migration + release, in this order: drop its foreign keys into
+   `portals.id`, rewrite its stored legacy portal ids with the slice 4 map, and switch its readers to its own
+   projection of the slice 3 snapshot, keyed by the portal org UUID; legacy `portalId` claims keep working
+   through a dual-accept window until they expire. The order inside the migration is forced: rewriting a
+   referencing column to an org UUID while the FK into `portals.id` still exists violates the constraint,
+   and dropping the FK in a separate earlier release leaves the column unchecked with nothing reading the
+   new value. The complete reader inventory is §10a; per service:
+   - **applications-service:** drop `portal_apps.portal_id → portals.id`
+     (`007_create_portal_apps_table.ts:40-45`) and the boot-time `waitForTable('portals')`
+     (`backend/applications/src/index.ts:253`); rewrite `portal_apps.portal_id`; declare the reference in
+     `data-contract.json` with L1 checking. Replace `loadPortalAndAuthorize`'s `db('portals')` lookup
+     (`backend/applications/src/routes/portal-catalog.ts:71-85` — every org-tree portal 404s on
+     `/portals/:portalId/catalog` today) with the projection, keeping the Permit portal-admin check on the
+     portal **org UUID**; replace `getRootPortalId` (`app-registry/portalContext.ts:80-91`). **Add the
+     catalog-mode branch:** today nothing outside security-service reads `app_catalog_mode` —
+     `resolvePortalCatalogContext` marks every non-root claim `scoped`
+     (`app-registry/portalContext.ts:141-145`) and the list query then requires a matching enabled
+     `portal_apps` row (`app-registry/service.ts:534-543`). So a portal created with the default `inherit`
+     would see **no** apps once sessions carry its claim. The reader returns the root catalog for an
+     `inherit` portal and the entitlement-filtered catalog for `custom`, read from the projection.
+   - **host backend:** drop `users.home_portal_id → portals.id` (`019_users_home_portal_id.ts:124-125`) and
+     `organization_invitations.portal_id → portals.id` (`020_organization_invitations_portal_id.ts:32-33`);
+     retarget `home_portal_id` to org ancestry (EPIC-17-S7, not merely remapped) and rewrite
+     `organization_invitations.portal_id`; switch `scopeToPortal` (`backend/src/utils/scopeToPortal.ts`,
+     `routes/organizations.ts:727-733`, `routes/users.ts:75-80`), invitation binding
+     (`routes/invitations.ts:220-221`, `organizations.ts:1041-1094`), the resolver and `portalTeardown`
+     (`backend/src/services/portalTeardown.ts:69-105`) to the slice 3 projection.
+6. **Retire the legacy write path** *(backend + UI)* — `/api/v1/admin/portals` writes move behind the
+   security contract; `provisionPortal`'s domain / Authentik brand / redirect / owner-invite steps become saga
+   steps triggered by `portal.created`; the direct `portal.created` publish and `ensureMendysPortal`'s direct
+   inserts go (Mendys is adopted in 4). Consoles converge (needs frames for the merged console). The `portals`
+   / `portal_domains` tables are dropped once §10a has no reader left.
 7. **Portal-scoped sessions at the live issuer** *(backend)* — security-service resolves Host → portal next
    to Host → identity tenant and mints the **existing** `portalId` claim — the one claim both downstream
    readers consume (`backend/src/middleware/auth.ts:191-238`,
@@ -393,9 +413,11 @@ states, and is independently valuable. UI slices need approved frames first.
    slice, normalise it with `toUuid` in both readers (plus the legacy `prt_fuzefront` root id, §12
    decision 7) — never one without the other, or every session fails the comparison and gets a 401.
    applications-service drops its "no claim ⇒ root" fallback only once every live session carries the
-   claim.
+   claim. Must not ship before slice 5's catalog-mode branch, or every `inherit` portal's users see an empty
+   catalog the moment they get a claim.
 8. **Portal → identity-tenant link** *(backend + ops)* — `identityTenantId` as a portal attribute,
-   validated against `securityService.tenants` at boot; Mendys enablement is the values change in §3.
+   validated against `securityService.tenants` at boot and carried in the slice 3 snapshot; Mendys
+   enablement is the values change in §3.
 9. **Wire-id conformance on `/api/v1/security/portals*`** *(backend + client)* — emit and accept `org_…`
    for the `orgId`/`portalOrgId` fields the frozen contract declares as organization ids, with a dual-accept
    window for the console client. Any field that names the *portal* as the referent uses `prt_…` (§1), so
@@ -403,6 +425,23 @@ states, and is independently valuable. UI slices need approved frames first.
    portal wire type (§12 decision 1), this slice must also change every `assertRef('portal', …)` /
    `assertRefExists('portal', …)` call site to `'organization'` and stop projecting `portal.created` under
    entity type `portal` — an explicit identifier migration, not a rename.
+
+### Prerequisites — what each slice needs, and who provides it
+
+`master` = already present today. Every entry in the right-hand column is `master`, an owner decision, or a
+slice with a lower number; a dependency on a later slice is an ordering bug.
+
+| Slice | Requires | Provided by |
+|---|---|---|
+| 1 lifecycle events | `organization_portal_attributes` (016); outbox `enqueueEvent`; frozen `portal.created` + `identity.org.updated` schemas | `master` |
+| 2 domain bindings | `organization_portal_attributes.custom_domain` to migrate (016) | `master` |
+| 3 snapshot + host read model | lifecycle events on create/suspend/resume; a domains table with verification/TLS state to snapshot; host `ref_index` consumer | 1; 2; `master` |
+| 4 adopt legacy records | attributes table + owner write path; domains table to adopt `portal_domains` into; `portal.updated` to announce adopted portals | `master`; 2; 3 |
+| 5 per-service cutover | snapshot to project from (incl. catalog mode); every portal present in security-service with a catalog mode; legacy-id map | 3; 4; 4 |
+| 6 retire legacy writer | no reader left on `portals` / `portal_domains` (§10a empty); legacy records adopted (incl. Mendys) | 5; 4 |
+| 7 portal-scoped sessions | host read model keyed by org UUID; every reader on org UUID with dual-accept; catalog-mode (`inherit`) branch | 3; 5; 5 |
+| 8 identity-tenant link | attribute carried by the snapshot; host projection to consume it; Host → portal at the issuer | 3; 3; 7 |
+| 9 wire-id conformance | no legacy portal ids stored or minted anywhere; §12 decision 1 | 5 + 6; owner |
 
 ---
 
@@ -414,7 +453,7 @@ states, and is independently valuable. UI slices need approved frames first.
    retiring `prt_` — is cleaner but is a migration of every `'portal'` ref check and of `ref_index`'s
    entity type (slice 9). Which?
 2. **Single writer.** This doc assigns portals to security-service and makes the host backend a projection.
-   Confirm, since slice 5 deletes the host backend's write path and one of the two consoles.
+   Confirm, since slice 6 deletes the host backend's write path and one of the two consoles.
 3. **Unknown-host policy for the shell.** Root fallback only on platform hosts, fail closed elsewhere (this
    doc), or keep today's root fallback everywhere?
 4. **Where the identity-tenant binding lives.** On the portal record (this doc, validated against chart
@@ -422,7 +461,7 @@ states, and is independently valuable. UI slices need approved frames first.
 5. **Per-tenant Google client** for hard tenants (open in #434): shared platform client or one per tenant.
 6. **#434 closure.** Its code scope is delivered; close it and track the Mendys enablement as an ops item,
    or keep it open until Mendys logins work end to end?
-7. **Legacy `prt_fuzefront` root id.** Migrate the root portal's stored id to a UUID as part of slice 3 (it maps to `ROOT_ORG_ID`), or
+7. **Legacy `prt_fuzefront` root id.** Migrate the root portal's stored id to a UUID as part of slices 4–5 (it maps to `ROOT_ORG_ID`), or
    leave it until `portals` is retired?
 
 ---
