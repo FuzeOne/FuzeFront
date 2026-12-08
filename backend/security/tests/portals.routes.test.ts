@@ -289,7 +289,20 @@ jest.mock('@fuzefront/core', () => ({
 }))
 
 jest.mock('@fuzefront/shared/kafka', () => ({
-  TOPICS: { IDENTITY_ORG_CREATED: 'identity.org.created', IDENTITY_MEMBERSHIP_ADDED: 'identity.membership.added' },
+  TOPICS: {
+    IDENTITY_ORG_CREATED: 'identity.org.created',
+    IDENTITY_ORG_UPDATED: 'identity.org.updated',
+    IDENTITY_MEMBERSHIP_ADDED: 'identity.membership.added',
+    IDENTITY_AUTHORIZATION_CHANGED: 'identity.authorization.changed',
+    PORTAL_CREATED: 'portal.created',
+  },
+}))
+
+// Slice 1 flag — default OFF for every pre-existing test, so their behavior
+// (and enqueueEvent call counts) are the pre-slice baseline.
+jest.mock('../src/utils/portalLifecycleEventsFlag', () => ({
+  PORTAL_LIFECYCLE_EVENTS_FLAG: 'fuzefront.portal.lifecycle-events',
+  isPortalLifecycleEventsEnabled: jest.fn().mockResolvedValue(false),
 }))
 
 import { toUuid as toUuidReal } from '@izzywdev/fuzefront-identity'
@@ -299,11 +312,15 @@ import { isMultiTenantPortalsEnabled } from '../src/utils/multiTenantPortalsFlag
 import { reconcileOrganizationProvisioning } from '../src/services/organizationProvisioning'
 import { ROOT_ORG_ID } from '../src/migrations/014_seed_root_platform_organization'
 import portalsRouter from '../src/routes/portals'
+import { enqueueEvent } from '@fuzefront/core'
+import { isPortalLifecycleEventsEnabled } from '../src/utils/portalLifecycleEventsFlag'
 
 const dbMock = db as unknown as jest.MockedFunction<any>
 const userHasRoleMock = userHasRole as jest.Mock
 const isMultiTenantPortalsEnabledMock = isMultiTenantPortalsEnabled as jest.Mock
 const reconcileMock = reconcileOrganizationProvisioning as jest.Mock
+const enqueueEventMock = enqueueEvent as unknown as jest.Mock
+const isPortalLifecycleEventsEnabledMock = isPortalLifecycleEventsEnabled as jest.Mock
 
 function buildApp() {
   const app = express()
@@ -354,6 +371,7 @@ function seedPortal(overrides: Partial<OrgRow & AttrRow> = {}, createdAt = new D
 beforeEach(() => {
   jest.clearAllMocks()
   isMultiTenantPortalsEnabledMock.mockResolvedValue(true)
+  isPortalLifecycleEventsEnabledMock.mockResolvedValue(false)
   userHasRoleMock.mockResolvedValue(true) // platform-admin by default
   wireDb()
   // Simulates the REAL reconciler's side effect (flips organizations.
@@ -831,6 +849,183 @@ describe('POST /api/v1/security/portals/:portalOrgId/resume', () => {
       expect(res.status).toBe(404)
       expect(res.body.code).toBe('NOT_FOUND')
       expect(dbMock).not.toHaveBeenCalled()
+    })
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Slice 1 — `fuzefront.portal.lifecycle-events`
+// (docs/planning/multi-tenant-portal-architecture.md §11). Both flag states.
+// ─────────────────────────────────────────────────────────────────────────────
+describe('portal lifecycle events through the outbox (fuzefront.portal.lifecycle-events)', () => {
+  // The REAL frozen schemas — the outbox relay validates every row against
+  // this registry before publishing, so a payload that fails here would be
+  // dead-lettered in production. (The module under test sees a mocked
+  // TOPICS map; the registry itself is loaded for real.)
+  const { schemaForTopic } = jest.requireActual('@fuzefront/shared/kafka')
+
+  let app: express.Application
+  // A distinct transaction object, so "enqueued in the SAME transaction as the
+  // state change" is an assertion on identity, not on the shared fake db.
+  let trx: any
+
+  beforeEach(() => {
+    app = buildApp()
+    trx = jest.fn((table: string) => fakeDb.dbFn(table))
+    ;(dbMock as any).transaction = jest.fn(async (cb: any) => cb(trx))
+  })
+
+  const topicsEnqueued = () => enqueueEventMock.mock.calls.map(c => c[1])
+  const callFor = (topic: string) => enqueueEventMock.mock.calls.find(c => c[1] === topic)
+
+  describe('flag ON', () => {
+    beforeEach(() => {
+      isPortalLifecycleEventsEnabledMock.mockResolvedValue(true)
+    })
+
+    it('create enqueues portal.created in the create transaction, keyed by the minted org id', async () => {
+      const res = await request(app)
+        .post('/api/v1/security/portals')
+        .send({ name: 'Acme', slug: 'acme', ownerEmail: 'owner@acme.example' })
+
+      expect(res.status).toBe(201)
+      const created = fakeDb.organizations.find(o => o.slug === 'acme')!
+      const call = callFor('portal.created')
+      expect(call).toBeDefined()
+      const [callTrx, , payload, correlationId] = call!
+      expect(callTrx).toBe(trx)
+      expect(payload).toEqual({
+        portalId: created.id,
+        organizationId: created.id,
+        slug: 'acme',
+        ownerEmail: 'owner@acme.example',
+        status: 'provisioning',
+      })
+      expect(correlationId).toBe(`portal-created-${created.id}`)
+      // The existing org + membership events are still emitted alongside it.
+      expect(topicsEnqueued()).toEqual([
+        'identity.org.created',
+        'identity.membership.added',
+        'identity.authorization.changed',
+        'portal.created',
+      ])
+      expect(schemaForTopic('portal.created').safeParse(payload).success).toBe(true)
+    })
+
+    it('the portal id is the server-minted org id, never a client-supplied one', async () => {
+      await request(app)
+        .post('/api/v1/security/portals')
+        .send({ id: '11111111-1111-4111-8111-111111111111', name: 'Acme', slug: 'acme', ownerEmail: 'owner@acme.example' })
+
+      const [, , payload] = callFor('portal.created')!
+      expect(payload.portalId).not.toBe('11111111-1111-4111-8111-111111111111')
+      expect(payload.portalId).toBe(fakeDb.organizations.find(o => o.slug === 'acme')!.id)
+    })
+
+    it('a rejected create (duplicate slug) enqueues nothing', async () => {
+      seedPortal({ id: 'org-portal-a', slug: 'taken' })
+
+      const res = await request(app)
+        .post('/api/v1/security/portals')
+        .send({ name: 'Acme', slug: 'taken', ownerEmail: 'owner@acme.example' })
+
+      expect(res.status).toBe(409)
+      expect(enqueueEventMock).not.toHaveBeenCalled()
+    })
+
+    it('suspend enqueues identity.org.updated with the post-update snapshot (isActive false)', async () => {
+      const id = seedPortal({ id: 'org-portal-a', slug: 'acme', name: 'Acme', status: 'active', is_active: true })
+
+      const res = await request(app).post(`/api/v1/security/portals/${id}/suspend`)
+
+      expect(res.status).toBe(200)
+      expect(enqueueEventMock).toHaveBeenCalledTimes(1)
+      const [callTrx, topic, payload] = enqueueEventMock.mock.calls[0]
+      expect(callTrx).toBe(trx)
+      expect(topic).toBe('identity.org.updated')
+      expect(payload).toEqual({
+        organizationId: id,
+        slug: 'acme',
+        name: 'Acme',
+        type: 'organization',
+        parentId: ROOT_ORG_ID,
+        ownerId: 'admin-1',
+        isActive: false,
+      })
+    })
+
+    it('resume enqueues identity.org.updated with the post-update snapshot (isActive true)', async () => {
+      const id = seedPortal({ id: 'org-portal-a', status: 'suspended', is_active: false })
+
+      const res = await request(app).post(`/api/v1/security/portals/${id}/resume`)
+
+      expect(res.status).toBe(200)
+      expect(enqueueEventMock).toHaveBeenCalledTimes(1)
+      const [callTrx, topic, payload] = enqueueEventMock.mock.calls[0]
+      expect(callTrx).toBe(trx)
+      expect(topic).toBe('identity.org.updated')
+      expect(payload.isActive).toBe(true)
+      expect(payload.organizationId).toBe(id)
+    })
+
+    it('the org snapshot satisfies the frozen identity.org.updated schema (real UUID ids)', async () => {
+      const id = '0190f3a2-1c4d-7a3e-9b2f-5c6d7e8f9a0b'
+      fakeDb.organizations.length = 0
+      seedPortal({ id, owner_id: '0190f3a2-1c4d-7a3e-9b2f-5c6d7e8f9a0c', status: 'active', is_active: true })
+
+      await request(app).post(`/api/v1/security/portals/${id}/suspend`)
+
+      const [, , payload] = enqueueEventMock.mock.calls[0]
+      expect(schemaForTopic('identity.org.updated').safeParse(payload).success).toBe(true)
+    })
+
+    it('an idempotent no-op suspend/resume enqueues nothing', async () => {
+      const suspended = seedPortal({ id: 'org-portal-a', status: 'suspended', is_active: false })
+      const active = seedPortal({ id: 'org-portal-b', status: 'active', is_active: true })
+
+      await request(app).post(`/api/v1/security/portals/${suspended}/suspend`)
+      await request(app).post(`/api/v1/security/portals/${active}/resume`)
+
+      expect(enqueueEventMock).not.toHaveBeenCalled()
+    })
+
+    it('a non-platform-admin is still 403 and nothing is enqueued — the flag grants nothing', async () => {
+      userHasRoleMock.mockResolvedValue(false)
+      const id = seedPortal({ id: 'org-portal-a', status: 'active', is_active: true })
+
+      const res = await request(app).post(`/api/v1/security/portals/${id}/suspend`)
+
+      expect(res.status).toBe(403)
+      expect(enqueueEventMock).not.toHaveBeenCalled()
+      expect(fakeDb.organizations[0].is_active).toBe(true)
+    })
+  })
+
+  describe('flag OFF (default) — pre-slice behavior', () => {
+    it('create enqueues only the pre-existing org + membership events, no portal.created', async () => {
+      const res = await request(app)
+        .post('/api/v1/security/portals')
+        .send({ name: 'Acme', slug: 'acme', ownerEmail: 'owner@acme.example' })
+
+      expect(res.status).toBe(201)
+      expect(topicsEnqueued()).toEqual([
+        'identity.org.created',
+        'identity.membership.added',
+        'identity.authorization.changed',
+      ])
+    })
+
+    it('suspend and resume enqueue nothing', async () => {
+      const id = seedPortal({ id: 'org-portal-a', status: 'active', is_active: true })
+
+      const suspend = await request(app).post(`/api/v1/security/portals/${id}/suspend`)
+      const resume = await request(app).post(`/api/v1/security/portals/${id}/resume`)
+
+      expect(suspend.status).toBe(200)
+      expect(suspend.body.status).toBe('suspended')
+      expect(resume.status).toBe(200)
+      expect(resume.body.status).toBe('active')
+      expect(enqueueEventMock).not.toHaveBeenCalled()
     })
   })
 })

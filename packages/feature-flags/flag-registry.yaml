@@ -326,6 +326,38 @@ flags:
     web_exposed: true
     jira: ~
 
+  # ---------------------------------------------------------------------------
+  # fuzefront.portal.* — multi-tenant portal slices
+  # (docs/planning/multi-tenant-portal-architecture.md §8, §11). One release
+  # flag per slice, default OFF; never re-uses the platform master switch as a
+  # slice's only gate.
+  # ---------------------------------------------------------------------------
+  - key: fuzefront.portal.lifecycle-events
+    type: release
+    default: false
+    description: >
+      Slice 1. Org-tree portal routes in security-service
+      (`/api/v1/security/portals*`) put the portal lifecycle on the
+      transactional outbox, in the same transaction as the state change:
+      `portal.created` on create (beside the existing identity.org.created)
+      and `identity.org.updated` (post-update snapshot, isActive flipped) on
+      suspend/resume. No new topic, no schema change. OFF => byte-identical
+      to the pre-slice behavior (no extra outbox rows). Evaluated without a
+      userId: an event stream is an environment property, not a per-actor
+      one. Gates event emission only — authorization stays the
+      Permit-derived platform-admin check.
+    owner: platform team (backend-engineer)
+    removal_criterion: >
+      ON in every environment for 30 days with ref_index and the
+      selection-list-service org projection consuming org-tree portal
+      events; then delete backend/security/src/utils/portalLifecycleEventsFlag.ts
+      and the OFF branches in backend/security/src/routes/portals.ts.
+    gates:
+      - portal.created on POST /api/v1/security/portals (security-service)
+      - identity.org.updated on POST /api/v1/security/portals/{id}/suspend|resume
+    web_exposed: false
+    jira: ~
+
   - key: fuzefront.platform.config-management
     type: release
     default: false

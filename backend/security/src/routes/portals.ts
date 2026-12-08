@@ -43,6 +43,8 @@ import { db } from '../config/database'
 import { enqueueEvent } from '@fuzefront/core'
 import { TOPICS } from '@fuzefront/shared/kafka'
 import { emitMembershipAdded } from '../events/membershipEvents'
+import { emitPortalCreated, emitPortalOrgUpdated } from '../events/portalEvents'
+import { isPortalLifecycleEventsEnabled } from '../utils/portalLifecycleEventsFlag'
 import { resolveEmployeeStatus } from '../services/employeeRole'
 import { isMultiTenantPortalsEnabled } from '../utils/multiTenantPortalsFlag'
 import { reconcileOrganizationProvisioning } from '../services/organizationProvisioning'
@@ -313,6 +315,10 @@ router.post('/portals', authenticateToken, async (req: any, res) => {
     // standard: the owning service is the only sanctioned constructor).
     const organizationId = toUuid(mintId('organization'))
 
+    // Slice 1 (`fuzefront.portal.lifecycle-events`): evaluated once, before
+    // the transaction, so the decision cannot change mid-write.
+    const emitLifecycleEvents = await isPortalLifecycleEventsEnabled()
+
     try {
       await db.transaction(async trx => {
         await trx('organizations').insert({
@@ -372,6 +378,17 @@ router.post('/portals', authenticateToken, async (req: any, res) => {
           userId: req.user.id,
           role: 'owner',
         })
+        // `identity.org.created` says an org exists; `portal.created` is what
+        // makes it a PORTAL to consumers (ref_index projects it). Flag OFF:
+        // unchanged pre-slice behavior, no extra outbox row.
+        if (emitLifecycleEvents) {
+          await emitPortalCreated(trx, {
+            organizationId,
+            slug,
+            ownerEmail,
+            status: 'provisioning',
+          })
+        }
       })
     } catch (error: any) {
       if (error.code === '23505' || error.message?.includes('duplicate key')) {
@@ -462,11 +479,18 @@ router.post('/portals/:portalOrgId/suspend', authenticateToken, async (req: any,
 
     // Idempotent: already-suspended is a no-op 200, not an error.
     if (row.status !== 'suspended' || row.is_active) {
+      const emitLifecycleEvents = await isPortalLifecycleEventsEnabled()
       await db.transaction(async trx => {
         await trx('organizations').where('id', portalOrgId).update({ is_active: false, updated_at: new Date() })
         await trx('organization_portal_attributes')
           .where('organization_id', portalOrgId)
           .update({ status: 'suspended', updated_at: new Date() })
+        // A suspension IS an org deactivation: tell every org-state consumer,
+        // in the same transaction. Only on a real transition — the idempotent
+        // no-op branch above emits nothing.
+        if (emitLifecycleEvents) {
+          await emitPortalOrgUpdated(trx, await trx('organizations').where('id', portalOrgId).first())
+        }
       })
     }
 
@@ -494,11 +518,15 @@ router.post('/portals/:portalOrgId/resume', authenticateToken, async (req: any, 
 
     // Idempotent: already-active is a no-op 200, not an error.
     if (row.status !== 'active' || !row.is_active) {
+      const emitLifecycleEvents = await isPortalLifecycleEventsEnabled()
       await db.transaction(async trx => {
         await trx('organizations').where('id', portalOrgId).update({ is_active: true, updated_at: new Date() })
         await trx('organization_portal_attributes')
           .where('organization_id', portalOrgId)
           .update({ status: 'active', updated_at: new Date() })
+        if (emitLifecycleEvents) {
+          await emitPortalOrgUpdated(trx, await trx('organizations').where('id', portalOrgId).first())
+        }
       })
     }
 
