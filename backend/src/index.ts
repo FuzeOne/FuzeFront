@@ -154,6 +154,14 @@ app.use('/api/v1/fuzex', express.json({ limit: '20mb' }))
 app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 
+// Escape a value before it reaches a log line. JSON.stringify is the barrier
+// (not a chain of replace() calls): it is the only form CodeQL's
+// js/log-injection accepts, and it escapes CR, LF, tab and every other C0
+// control character, so a request-controlled value cannot forge a log record.
+// `.slice(1, -1)` drops the quotes JSON.stringify adds. See the long note on
+// `oneLine` in backend/src/middleware/auth.ts.
+const oneLine = (v: unknown) => JSON.stringify(String(v)).slice(1, -1)
+
 // Enhanced request logging middleware
 app.use((req, res, next) => {
   const requestId = require('uuid').v4().substring(0, 8)
@@ -162,7 +170,16 @@ app.use((req, res, next) => {
   // Add request ID to request object for tracking
   req.requestId = requestId
 
-  console.log(`📥 [${requestId}] ${req.method} ${req.path}`, {
+  // CONSTANT format string + %s arguments. This was a template literal that
+  // interpolated `req.method`/`req.path` directly INTO console.log's first
+  // argument — i.e. into the format string itself. `req.path` is attacker-chosen
+  // and is not percent-decoded by Express, so `GET /%s%s%s` is a valid request
+  // whose path survives verbatim into the format string and makes util.format
+  // consume the structured metadata object below as format arguments, splicing
+  // it into the message (CodeQL js/tainted-format-string, and js/log-injection
+  // on the same two lines). A constant format string cannot be rewritten by the
+  // request, and oneLine() escapes control characters in the values.
+  console.log('📥 [%s] %s %s', oneLine(requestId), oneLine(req.method), oneLine(req.path), {
     timestamp: new Date().toISOString(),
     ip: req.ip || req.connection.remoteAddress,
     userAgent: req.get('User-Agent'),
@@ -180,7 +197,12 @@ app.use((req, res, next) => {
   res.send = function (data) {
     const responseTime = Date.now() - startTime
     console.log(
-      `📤 [${requestId}] ${req.method} ${req.path} - ${res.statusCode}`,
+      // Constant format string — see the inbound log above.
+      '📤 [%s] %s %s - %s',
+      oneLine(requestId),
+      oneLine(req.method),
+      oneLine(req.path),
+      oneLine(res.statusCode),
       {
         responseTime: `${responseTime}ms`,
         statusCode: res.statusCode,

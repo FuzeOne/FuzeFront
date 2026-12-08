@@ -35,9 +35,14 @@ function internalSecretOk(req: express.Request): boolean {
  * the result is length-capped so one request cannot flood the log.
  */
 function sanitizeForLog(value: unknown): string {
-  return String(value ?? '')
-    .replace(/\r/g, '\\r')
-    .replace(/\n/g, '\\n')
+  // JSON.stringify, not a replace() chain: it is the only form CodeQL's
+  // js/log-injection accepts as a sanitiser barrier (the `\r`->`\\r` escaping
+  // this used to do by hand was NOT recognised, measured on 2.27.3), and it
+  // escapes CR/LF/tab and every other C0 control character in one step. The
+  // control sweep below is now redundant for C0 but is kept for the Unicode
+  // separators JSON.stringify leaves intact. See backend/src/middleware/auth.ts.
+  return JSON.stringify(String(value ?? ''))
+    .slice(1, -1)
     .replace(/\p{Cc}/gu, ' ')
     .slice(0, 2000)
 }
