@@ -85,6 +85,10 @@ describe('WEB_EXPOSED_FLAGS catalog', () => {
     const keys = WEB_EXPOSED_FLAGS.map(f => f.key);
     expect(keys).toContain('fuzefront.account-security.hub');
     expect(keys).toContain('fuzefront.billing.invoice-history');
+    // FFRNT-140/141/362 account-security flows are browser-gated via useFlag().
+    expect(keys).toContain('fuzefront.account-security.password-reset');
+    expect(keys).toContain('fuzefront.security.mfa-management');
+    expect(keys).toContain('fuzefront.security.mfa-stepup-mobile');
     // FF-EPIC-17 identity UI flags must be web-exposed, or flipping them in
     // Unleash leaves the browser UI dark (GET /api/flags never discloses them).
     expect(keys).toContain('fuzefront.identity.personal-context');
@@ -93,6 +97,8 @@ describe('WEB_EXPOSED_FLAGS catalog', () => {
     // Selection Lists UI is browser-gated by useFlag(); without this entry the
     // flag reads permanently OFF in the browser no matter what Unleash says.
     expect(keys).toContain('fuzefront.selection-lists.service');
+    // Shared/common lists (SL9): the UI gates the common badge + fork flow on it.
+    expect(keys).toContain('fuzefront.selection-lists.shared-lists');
     // Seeding flag is server-only (selection-list-service consumers): it has a
     // FLAG_KEYS constant but must never be disclosed to the browser.
     expect(keys).not.toContain('fuzefront.selection-lists.seed-defaults');
@@ -108,6 +114,16 @@ describe('WEB_EXPOSED_FLAGS catalog', () => {
     expect(FLAG_KEYS.SELECTION_LISTS_SEED_DEFAULTS).toBe(
       'fuzefront.selection-lists.seed-defaults',
     );
+  });
+
+  it('registers the shared-lists flag as a default-OFF release flag', () => {
+    expect(FLAG_KEYS.SELECTION_LISTS_SHARED_LISTS).toBe('fuzefront.selection-lists.shared-lists');
+    const f = WEB_EXPOSED_FLAGS.find(x => x.key === FLAG_KEYS.SELECTION_LISTS_SHARED_LISTS);
+    expect(f).toEqual({
+      key: 'fuzefront.selection-lists.shared-lists',
+      type: 'release',
+      default: false,
+    });
   });
 
   it('classifies fuzefront.apps.org-context-disabled as a default-ON kill-switch, not a release flag', () => {

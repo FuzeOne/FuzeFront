@@ -1,6 +1,6 @@
 {
   "name": "@fuzefront/security-client",
-  "version": "0.10.1",
+  "version": "1.5.0",
   "engines": {
     "node": ">=24.0.0",
     "npm": ">=10.0.0"
@@ -17,7 +17,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/izzywdev/FuzeFront.git",
+    "url": "git+https://github.com/FuzeOne/FuzeFront.git",
     "directory": "packages/security"
   },
   "files": [

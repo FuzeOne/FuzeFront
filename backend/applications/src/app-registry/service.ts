@@ -12,6 +12,15 @@ import {
   DEFAULT_NAV_SECTION,
   navSectionRank,
 } from './manifest.schema'
+import {
+  ScopeLevel,
+  OrgInstallMode,
+  GOVERNANCE_DEFAULTS,
+  enforceOrgInstallMode,
+  APP_GOVERNANCE,
+  deriveGovernanceFromManifest,
+  governanceColumns,
+} from './app-governance'
 
 // Owner ruling 2026-08-19/2026-08-25: "there should be no app without orgid.
 // at the minimum fuzefront itself the root org is the orgid for our own
@@ -61,6 +70,16 @@ export interface AppRecord {
    */
   createdByUserId?: string | null
   manifest: AppManifest
+  // Operator-governed, DB-authoritative fields (not from the manifest). These
+  // are managed via the API / admin UI and are never clobbered by an app's
+  // self-registration. See app-governance.ts.
+  scopeLevel: ScopeLevel
+  orgInstallMode: OrgInstallMode
+  personalRemovable: boolean
+  orgRemovable: boolean
+  systemApp: boolean
+  defaultInstallPersonal: boolean
+  defaultInstallOrg: boolean
   isHealthy: boolean | null
   lastSeenAt: string | null
   createdAt: string
@@ -69,14 +88,52 @@ export interface AppRecord {
 
 export interface AppCaller {
   userId: string
-  /** Org memberships of the caller (org ids). Used for `organization` visibility. */
+  /**
+   * Raw active org memberships (org ids). Used for MUTATION (`canMutate`) and,
+   * when effective access is off, for READS too.
+   */
   organizationIds: string[]
   roles: string[]
   isPlatformAdmin: boolean
+  /**
+   * FFRNT-377 / S2 — effective READ org set: memberships ∪ orgs the caller
+   * OWNS (organizations.owner_id), populated by resolveCaller when the
+   * `fuzefront.app-registry.effective-access` flag is on. Optional so existing
+   * AppCaller constructors (tests, host shims) keep compiling; read paths fall
+   * back to `organizationIds` when it is absent.
+   */
+  effectiveReadOrgIds?: string[]
+  /**
+   * FFRNT-379 / S4 — set (true) by resolveCaller only when the
+   * `fuzefront.app-registry.private-owner-only` flag is ON. Absent/false =>
+   * pre-S4 behavior (`private` is read like `organization`).
+   */
+  privateOwnerOnly?: boolean
+  /**
+   * FFRNT-379 / S4 — org ids the caller OWNS (organizations.owner_id); the
+   * "owner-context" allowed to read a `private` app it did not create. Only
+   * populated alongside `privateOwnerOnly`.
+   */
+  ownedOrgIds?: string[]
 }
 
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
+
+/**
+ * Total timestamp -> ISO conversion for response mapping. A stored 'infinity' /
+ * '-infinity' (node-postgres: a non-finite Date/number) or a year outside
+ * 0000..9999 (extended-year ISO, not RFC 3339) must never throw and turn a read
+ * into a 500; it maps to null so the caller can fall back.
+ */
+export function safeIso(d: unknown): string | null {
+  if (d === null || d === undefined || d === '') return null
+  const t = new Date(d as any)
+  if (Number.isNaN(t.getTime())) return null
+  const y = t.getUTCFullYear()
+  if (y < 0 || y > 9999) return null
+  return t.toISOString()
+}
 
 function rowToApp(row: any): AppRecord {
   const manifest: AppManifest =
@@ -89,10 +146,24 @@ function rowToApp(row: any): AppRecord {
     organizationId: row.organization_id ?? null,
     createdByUserId: row.created_by_user_id ?? null,
     manifest,
+    scopeLevel: (row.scope_level ?? GOVERNANCE_DEFAULTS.scopeLevel) as ScopeLevel,
+    orgInstallMode: (row.org_install_mode ??
+      GOVERNANCE_DEFAULTS.orgInstallMode) as OrgInstallMode,
+    personalRemovable:
+      row.personal_removable === undefined || row.personal_removable === null
+        ? GOVERNANCE_DEFAULTS.personalRemovable
+        : Boolean(row.personal_removable),
+    orgRemovable:
+      row.org_removable === undefined || row.org_removable === null
+        ? GOVERNANCE_DEFAULTS.orgRemovable
+        : Boolean(row.org_removable),
+    systemApp: Boolean(row.system_app),
+    defaultInstallPersonal: Boolean(row.default_install_personal),
+    defaultInstallOrg: Boolean(row.default_install_org),
     isHealthy: row.is_healthy === null || row.is_healthy === undefined ? null : Boolean(row.is_healthy),
-    lastSeenAt: row.last_seen_at ? new Date(row.last_seen_at).toISOString() : null,
-    createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
-    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString(),
+    lastSeenAt: safeIso(row.last_seen_at),
+    createdAt: safeIso(row.created_at) ?? new Date().toISOString(),
+    updatedAt: safeIso(row.updated_at) ?? new Date().toISOString(),
   }
 }
 
@@ -101,7 +172,12 @@ function rowToApp(row: any): AppRecord {
  *  - they are a platform admin (sees all), OR
  *  - visibility is public|marketplace (everyone), OR
  *  - visibility is organization AND the app's org is one the caller belongs to, OR
- *  - visibility is private AND the app's org is one the caller belongs to (owner org).
+ *  - visibility is private AND (flag fuzefront.app-registry.private-owner-only
+ *    OFF) the app's org is one the caller belongs to; or (flag ON, FFRNT-379 / S4)
+ *    the caller created the app and is still in its org, or OWNS its org.
+ * `platform` is NOT a visibility tier (owner ruling): platform-internal apps are
+ * root-org-owned `private` apps, which platform admins (root-org owner/admin)
+ * and the root-org owner read.
  * `organization_id` is NOT NULL on `apps` (see ROOT_ORG_ID's doc comment
  * above) — the `!app.organizationId` branch below is unreachable defensive
  * code, kept rather than deleted so a future regression on the DB
@@ -113,8 +189,26 @@ export function canRead(app: AppRecord, caller: AppCaller): boolean {
   const visibility = app.manifest.visibility ?? 'private'
   if (visibility === 'public' || visibility === 'marketplace') return true
   if (!app.organizationId) return false // should be unreachable; fail closed, not open
-  const inOrg = caller.organizationIds.includes(app.organizationId)
-  if (visibility === 'organization' || visibility === 'private') return inOrg
+  // FFRNT-377 / S2 — effective read-org set: raw memberships ∪ orgs the caller
+  // OWNS (organizations.owner_id) when the flag is on; falls back to raw
+  // memberships otherwise. Ownership is CURRENT entitlement (owner_id is
+  // re-read each request), so an org owner with no membership row can read —
+  // the "owner sees nothing" fix — and loses it the moment ownership changes.
+  const readOrgIds = caller.effectiveReadOrgIds ?? caller.organizationIds
+  const inOrg = readOrgIds.includes(app.organizationId)
+  if (visibility === 'organization') return inOrg
+  if (visibility === 'private') {
+    if (!caller.privateOwnerOnly) return inOrg // pre-S4 (flag OFF)
+    // FFRNT-379 / S4 — `private` = creator/owner-only WITHIN the owning org: the
+    // app's creator, or a caller who OWNS the owning org. NOT every member. A
+    // personal-account app is a personal org whose owner is its creator, so it
+    // falls out of the same rule. Fail closed: an unknown creator
+    // (created_by_user_id null) is readable only by the org owner/platform admin.
+    // The creator must STILL be in the owning org (a creator who left loses it);
+    // the org owner reads by ownership regardless of a membership row.
+    if ((caller.ownedOrgIds ?? []).includes(app.organizationId)) return true
+    return inOrg && !!app.createdByUserId && app.createdByUserId === caller.userId
+  }
   return false
 }
 
@@ -222,13 +316,157 @@ function readJson(v: unknown): Record<string, any> {
 }
 
 function rowToPublication(row: any): PublicationRow {
-  const iso = (d: unknown) => (d ? new Date(d as any).toISOString() : null)
+  const iso = safeIso
   return {
     submittedAt: iso(row.marketplace_submitted_at),
     isApproved: Boolean(row.is_marketplace_approved),
     approvedAt: iso(row.marketplace_approved_at),
     approvedBy: row.approved_by ?? null,
     metadata: readJson(row.marketplace_metadata),
+  }
+}
+
+// ── marketplace review queue (GET /publication-requests) ──────────────────────
+export type PublicationQueueStatus = 'pending' | 'approved' | 'rejected'
+export const PUBLICATION_QUEUE_STATUSES: readonly PublicationQueueStatus[] = ['pending', 'approved', 'rejected']
+
+export interface PublicationQueuePage {
+  items: { app: AppRecord; publication: PublicationRow }[]
+  nextCursor: string | null
+  hasMore: boolean
+}
+
+/** Thrown for a malformed / wrong-status cursor; the route maps it to 400. */
+export class InvalidCursorError extends Error {
+  constructor() {
+    super('invalid cursor')
+    this.name = 'InvalidCursorError'
+  }
+}
+
+/**
+ * The instant each queue is ordered by ("oldest first by submittedAt"). It MUST
+ * be a value that does not change while the row stays in that queue, or the
+ * keyset cursor would skip/repeat rows under concurrent writes:
+ *  - pending : marketplace_submitted_at (immutable until decided).
+ *  - approved: marketplace_approved_at (the contract's `approvedAt`, set once by
+ *              approve), falling back to creation time for legacy rows with no
+ *              recorded approval. NOT the retained submission instant: reviews
+ *              can complete out of submission order.
+ *  - rejected: reject clears marketplace_submitted_at, so the stable instant is
+ *              the recorded rejectedAt (immutable until resubmission moves the
+ *              row to pending); a missing/unparseable value falls back to
+ *              creation time (see "cast-safety" below).
+ * Every expression is truncated to ms so it compares exactly with the
+ * ms-precision ISO string carried in the cursor (JS Date has no microseconds).
+ */
+function publicationSortExpr(status: PublicationQueueStatus): string {
+  switch (status) {
+    case 'pending':
+      return sortInstant('marketplace_submitted_at')
+    case 'approved':
+      return sortInstant('marketplace_approved_at', 'created_at')
+    case 'rejected':
+      return sortInstant(REJECTED_AT_SQL, 'created_at')
+  }
+}
+
+// ── cast-safety for the sort key ───────────────────────────────────────────────
+// Nothing stored may make the queue query RAISE or yield a key the cursor cannot
+// round-trip, or one bad legacy row would 500 (or silently skip rows from) the
+// whole view. Hazards handled here:
+//  - a rejectedAt string that is shape-valid but not a real timestamp
+//    ('2026-01-01Tbogus', '2026-02-30T00:00:00Z', bad zone): cast via
+//    apps_try_timestamptz() (migration 019), which yields NULL instead of raising.
+//    The prefilter regex also excludes the PG special inputs ('now', 'today',
+//    'epoch', ...) that cast fine but are NOT stable instants.
+//  - 'infinity' / '-infinity' / years outside 0001..9999 (JS Date.toISOString
+//    would emit an extended year or throw, and the cursor would no longer parse):
+//    bounded() turns them into NULL.
+//  - a NULL key (keyset `NULL > x` is NULL -> the row would vanish): the final
+//    COALESCE fallback is the epoch, so every row has a finite, total-ordered key.
+const EPOCH_SQL = "'1970-01-01 00:00:00+00'::timestamptz"
+const REJECTED_AT_SQL =
+  "(CASE WHEN (marketplace_metadata #>> '{publication,rejection,rejectedAt}') " +
+  "~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}' " +
+  "THEN apps_try_timestamptz(marketplace_metadata #>> '{publication,rejection,rejectedAt}') END)"
+
+function bounded(expr: string): string {
+  return (
+    `(CASE WHEN ${expr} >= '0001-01-01 00:00:00+00'::timestamptz ` +
+    `AND ${expr} <= '9999-12-31 23:59:59.999+00'::timestamptz THEN ${expr} END)`
+  )
+}
+
+/** First usable candidate, ms-truncated, never NULL, never infinite, always in 0001..9999. */
+function sortInstant(...candidates: string[]): string {
+  return `date_trunc('milliseconds', COALESCE(${candidates.map(bounded).join(', ')}, ${EPOCH_SQL}))`
+}
+
+function encodePublicationCursor(status: PublicationQueueStatus, at: unknown, slug: string): string {
+  return Buffer.from(`pq1|${status}|${new Date(at as any).toISOString()}|${slug}`, 'utf8').toString('base64url')
+}
+
+function decodePublicationCursor(
+  cursor: string,
+  status: PublicationQueueStatus
+): { at: string; slug: string } | null {
+  try {
+    const parts = Buffer.from(cursor, 'base64url').toString('utf8').split('|')
+    if (parts.length < 4 || parts[0] !== 'pq1') return null
+    // A cursor is only valid for the queue it was issued for.
+    if (parts[1] !== status) return null
+    // Strict ms-precision UTC ISO, years 0001..9999 only: anything else (forged,
+    // extended-year, non-canonical) is a 400 here rather than a cast error later.
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/.test(parts[2])) return null
+    const t = new Date(parts[2])
+    if (Number.isNaN(t.getTime()) || t.toISOString() !== parts[2]) return null
+    const slug = parts.slice(3).join('|')
+    // A NUL byte in a bound parameter makes Postgres raise (500), so reject it.
+    if (!slug || slug.includes('\u0000')) return null
+    return { at: parts[2], slug }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The org-scoped half of the read-visibility SQL (organization + private
+ * branches), shared by list() and the legacy /api/apps routes so they cannot
+ * drift. Mirrors canRead exactly (FFRNT-377 effective read-org set; FFRNT-379
+ * private-owner-only). Call INSIDE a where-group (it adds OR branches); the
+ * caller supplies the public/marketplace branch and skips this for platform
+ * admins.
+ */
+export function addOrgVisibilityBranches(builder: any, caller: AppCaller): void {
+  const orgIds = caller.effectiveReadOrgIds ?? caller.organizationIds
+  if (orgIds.length > 0) {
+    if (!caller.privateOwnerOnly) {
+      builder.orWhere((sub: any) => {
+        sub
+          .whereIn('visibility', ['organization', 'private'])
+          .whereIn('organization_id', orgIds)
+      })
+    } else {
+      // `organization` stays org-wide; `private` is the creator (still in the
+      // org) or the org's owner only.
+      builder.orWhere((sub: any) => {
+        sub.where('visibility', 'organization').whereIn('organization_id', orgIds)
+      })
+      builder.orWhere((sub: any) => {
+        sub
+          .where('visibility', 'private')
+          .whereIn('organization_id', orgIds)
+          .where('created_by_user_id', caller.userId)
+      })
+    }
+  }
+  if (caller.privateOwnerOnly && (caller.ownedOrgIds ?? []).length > 0) {
+    builder.orWhere((sub: any) => {
+      sub
+        .where('visibility', 'private')
+        .whereIn('organization_id', caller.ownedOrgIds as string[])
+    })
   }
 }
 
@@ -264,8 +502,6 @@ export class AppRegistryService {
     // ENTIRE block — including the FF-EPIC-12-S2 portal-catalog gate below —
     // same "sees everything" convention `canRead`/`canMutate` already apply.
     if (!caller.isPlatformAdmin) {
-      const orgIds = caller.organizationIds
-
       // FF-EPIC-12-S2 AC4 — fail closed. A 'denied' portal context (the flag
       // is ON and the caller's portal context is missing/malformed) must
       // NEVER fall back to the unscoped global list — match no rows at all,
@@ -308,13 +544,7 @@ export class AppRegistryService {
               })
             }
           })
-          if (orgIds.length > 0) {
-            builder.orWhere(sub => {
-              sub
-                .whereIn('visibility', ['organization', 'private'])
-                .whereIn('organization_id', orgIds)
-            })
-          }
+          addOrgVisibilityBranches(builder, caller)
         })
       }
     }
@@ -412,11 +642,29 @@ export class AppRegistryService {
       organization_id: organizationId,
       // Only present when creator-ownership is ON and a human registered it.
       ...(opts?.createdByUserId ? { created_by_user_id: opts.createdByUserId } : {}),
+      // Seeded from the manifest on FIRST create and never clobbered by a later
+      // re-registration (updateManifest no longer writes it). Must be set here,
+      // or a public/org app would be stuck at migration 002's 'private' default
+      // and stay invisible to non-owners forever.
+      visibility: (manifest.visibility ?? 'private') as Visibility,
       scope_level:
         manifest.scopeLevel ??
         (manifest.requiresOrgContext || manifest.visibility === 'organization'
           ? 'organization'
           : 'both'),
+      // Operator-governed; seeded from the manifest's intent on FIRST create and
+      // never clobbered afterwards (see updateManifest). Org-scoped ⇒ 'everyone'.
+      org_install_mode: enforceOrgInstallMode(
+        (manifest.scopeLevel ??
+          (manifest.requiresOrgContext ||
+          manifest.visibility === 'organization'
+            ? 'organization'
+            : 'both')) as ScopeLevel,
+        manifest.organizationInstallMode ??
+          (manifest.orgLevelOnly || manifest.installMode === 'everyone'
+            ? 'everyone'
+            : (manifest.installMode as OrgInstallMode | undefined))
+      ),
       is_active: false,
       heartbeat_token: heartbeatToken,
       created_at: now,
@@ -451,12 +699,12 @@ export class AppRegistryService {
         module: manifest.integration.module ?? null,
         manifest: JSON.stringify(manifest),
         mode: manifest.mode,
-        visibility: (manifest.visibility ?? existing.manifest.visibility ?? 'private') as Visibility,
-        ...(manifest.scopeLevel
-          ? { scope_level: manifest.scopeLevel }
-          : manifest.requiresOrgContext || manifest.visibility === 'organization'
-          ? { scope_level: 'organization' }
-          : {}),
+        // Operator-governed fields (visibility, scope_level, org_install_mode,
+        // removable/system/default-install) are DB-authoritative and are
+        // DELIBERATELY NOT written here: a product re-registering on every pod
+        // start must not clobber settings an operator changed via the admin UI.
+        // They are seeded once on first create (register) and edited through the
+        // API / admin UI thereafter.
         updated_at: new Date(),
         // Re-derive placement: a manifest update may move the app in the menu.
         ...navColumns(manifest),
@@ -484,6 +732,73 @@ export class AppRegistryService {
   async getPublication(slug: string): Promise<PublicationRow | null> {
     const row = await db('apps').where('slug', slug).whereNotNull('manifest').first()
     return row ? rowToPublication(row) : null
+  }
+
+  /**
+   * Cross-app marketplace review queue (`GET /publication-requests`). A
+   * single-service collection over this service's own `apps` table — NOT a
+   * cross-service join. Oldest first on the per-status sort instant (see
+   * publicationSortExpr), `slug` as the total-order tiebreak, keyset-paginated
+   * with an opaque cursor that is bound to the requested status.
+   *
+   * NO visibility/BOLA filter here by design: the caller is authorised as a
+   * platform admin by the route BEFORE this runs (fail closed), and the queue
+   * is by definition cross-org.
+   */
+  async listPublicationRequests(params: {
+    status: PublicationQueueStatus
+    limit?: number
+    cursor?: string | null
+  }): Promise<PublicationQueuePage> {
+    const limit = Math.min(Math.max(params.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT)
+    const sortExpr = publicationSortExpr(params.status)
+
+    let query = db('apps').whereNotNull('slug').whereNotNull('manifest')
+    switch (params.status) {
+      case 'pending':
+        query = query
+          .whereNotNull('marketplace_submitted_at')
+          .whereRaw('COALESCE(is_marketplace_approved, false) = false')
+        break
+      case 'approved':
+        query = query.whereRaw('COALESCE(is_marketplace_approved, false) = true')
+        break
+      case 'rejected':
+        // Mirrors publicationStatus(): not approved, submission cleared, and a
+        // recorded rejection.
+        query = query
+          .whereRaw('COALESCE(is_marketplace_approved, false) = false')
+          .whereNull('marketplace_submitted_at')
+          .whereRaw("jsonb_typeof(marketplace_metadata #> '{publication,rejection}') = 'object'")
+        break
+    }
+
+    if (params.cursor) {
+      const c = decodePublicationCursor(params.cursor, params.status)
+      if (!c) throw new InvalidCursorError()
+      query = query.whereRaw(`(${sortExpr} > ?::timestamptz OR (${sortExpr} = ?::timestamptz AND slug > ?))`, [
+        c.at,
+        c.at,
+        c.slug,
+      ])
+    }
+
+    const rows = await query
+      .select('apps.*', db.raw(`${sortExpr} AS queue_sort_at`))
+      .orderByRaw(`${sortExpr} ASC`)
+      .orderBy('slug', 'asc')
+      .limit(limit + 1)
+
+    const hasMore = rows.length > limit
+    const page = hasMore ? rows.slice(0, limit) : rows
+    const last = page[page.length - 1]
+    const nextCursor = hasMore && last ? encodePublicationCursor(params.status, last.queue_sort_at, last.slug) : null
+
+    return {
+      items: page.map((row: any) => ({ app: rowToApp(row), publication: rowToPublication(row) })),
+      nextCursor,
+      hasMore,
+    }
   }
 
   /** Marks the app as submitted to the marketplace (pending review). */
@@ -664,11 +979,13 @@ export class AppRegistryService {
         // any other, owned by the platform root org rather than org-less.
         organization_id: ROOT_ORG_ID,
         visibility: (manifest.visibility ?? 'public') as Visibility,
-        scope_level:
-          manifest.scopeLevel ??
-          (manifest.requiresOrgContext || manifest.visibility === 'organization'
-            ? 'organization'
-            : 'both'),
+        // Seed operator governance for the built-in on first create: an explicit
+        // per-slug policy (fuzeagent is core on personal) or one derived from the
+        // manifest. Already-existing built-ins keep their DB state (early return
+        // above); existing rows are seeded instead by migration 020.
+        ...governanceColumns(
+          APP_GOVERNANCE[manifest.slug] ?? deriveGovernanceFromManifest(manifest)
+        ),
         is_active: status === 'activated',
         heartbeat_token: heartbeatToken,
         created_at: now,

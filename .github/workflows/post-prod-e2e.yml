@@ -25,6 +25,11 @@ on:
         type: boolean
         required: false
         default: false
+      run_fuzepicker_mention:
+        description: 'Create a controlled FuzePicker email mention and publish its recipient-portal recording'
+        type: boolean
+        required: false
+        default: false
 
   # Called as a reusable workflow by prod-post-deploy.yml after each release
   workflow_call:
@@ -43,6 +48,11 @@ on:
         type: boolean
         required: false
         default: false
+      run_fuzepicker_mention:
+        description: 'Create a controlled FuzePicker email mention and publish its recipient-portal recording'
+        type: boolean
+        required: false
+        default: false
     secrets:
       POST_PROD_EMAIL:
         required: false
@@ -57,6 +67,10 @@ on:
       POST_PROD_ADMIN_EMAIL:
         required: false
       POST_PROD_ADMIN_PASSWORD:
+        required: false
+      POST_PROD_TEST_RECIPIENT_PASSWORD:
+        required: false
+      POST_PROD_TEST_RECIPIENT_ZOHO_APP_PASSWORD:
         required: false
 
 permissions:
@@ -105,6 +119,10 @@ jobs:
           # assertion; when unset that one test self-skips as missing coverage.
           POST_PROD_ADMIN_EMAIL: ${{ secrets.POST_PROD_ADMIN_EMAIL }}
           POST_PROD_ADMIN_PASSWORD: ${{ secrets.POST_PROD_ADMIN_PASSWORD }}
+          POST_PROD_TEST_RECIPIENT_EMAIL: tests@fuzefront.com
+          POST_PROD_TEST_RECIPIENT_PASSWORD: ${{ secrets.POST_PROD_TEST_RECIPIENT_PASSWORD }}
+          POST_PROD_TEST_RECIPIENT_ZOHO_APP_PASSWORD: ${{ secrets.POST_PROD_TEST_RECIPIENT_ZOHO_APP_PASSWORD }}
+          POST_PROD_RUN_FUZEPICKER_MENTION: ${{ inputs.run_fuzepicker_mention || false }}
         run: |
           cd frontend
           if [[ "$CONNECTORS_ONLY" == 'true' ]]; then
@@ -129,7 +147,7 @@ jobs:
       # or cancelled transcode must not discard the actual browser result.
       - name: Upload raw report before video conversion
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: post-prod-playwright-raw
           path: |
@@ -153,7 +171,7 @@ jobs:
 
       - name: Upload report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: post-prod-playwright-report
           path: |
@@ -184,7 +202,7 @@ jobs:
       # of burying it in the HTML report. This is evidence for /app/fuzequality.
       - name: Upload FuzeQuality post-production video
         if: ${{ always() && !inputs.connectors_only }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fuzequality-post-prod-playwright-video
           path: frontend/post-prod-evidence/fuzequality-portal-smoke.webm
@@ -196,9 +214,18 @@ jobs:
       # through the combined post-prod report.
       - name: Upload FuzeX post-production video
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fuzex-post-prod-playwright-video
           path: frontend/test-results-post-prod/**/fuzex-workspace-smoke-*/video.webm
           if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload FuzePicker mention post-production video
+        if: ${{ always() && inputs.run_fuzepicker_mention }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzepicker-mention-post-prod-playwright-video
+          path: frontend/test-results-post-prod/**/fuzepicker-mention-*/video.webm
+          if-no-files-found: error
           retention-days: 30

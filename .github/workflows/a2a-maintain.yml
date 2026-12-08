@@ -94,7 +94,7 @@ jobs:
   #
   # WHY HOSTED IS NOT AUTOMATICALLY THE SAFER PLACE, which this comment used to assert. On
   # a PRIVATE repo whose Actions budget is exhausted a hosted job is never assigned a runner
-  # at all. Measured 2026-08-25 on izzywdev/FuzePlan: `runs-on: ubuntu-latest` produced no
+  # at all. Measured 2026-08-25 on FuzeOne/FuzePlan: `runs-on: ubuntu-latest` produced no
   # runner_id, no runner_name, `steps: []` and a ~4s red with no log — nothing inside the
   # job executed, so no check written in it could possibly be what failed, and `needs:
   # preflight` took the whole workflow down with it. That is BOTH outcomes the split exists
@@ -464,7 +464,7 @@ jobs:
         # `if-no-files-found: ignore` does NOT cover this: it handles a path that
         # matches nothing, not a path input that is empty.
         if: always() && steps.maintainer.outcome == 'failure' && steps.maintainer.outputs.execution-file != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: a2a-maintain-execution-log
           path: ${{ steps.maintainer.outputs.execution-file }}

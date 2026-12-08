@@ -2,7 +2,7 @@
 key: FF-EPIC-07
 title: Adopt cross-repo hardening convention + close internal gaps (signing, unified gate)
 label: [fuzefront, devops, security, deploy-window]
-github: https://github.com/izzywdev/FuzeFront/issues/94
+github: https://github.com/FuzeOne/FuzeFront/issues/94
 status: ready
 priority: High
 domain: DevOps / Security
@@ -18,7 +18,7 @@ domain: DevOps / Security
 | **Owner** | Orchestrator (`devops-engineer`; `security`/`platform-governance` advise) |
 | **Target Release** | Deploy window (master is deploy-on-push) |
 | **Effort Estimate** | M |
-| **GitHub** | [#94](https://github.com/izzywdev/FuzeFront/issues/94) |
+| **GitHub** | [#94](https://github.com/FuzeOne/FuzeFront/issues/94) |
 
 ---
 
@@ -76,7 +76,7 @@ domain: DevOps / Security
 - **Blocked By:** A scheduled deploy window (master is deploy-on-push).
 
 ### 📎 References
-- GitHub issue: https://github.com/izzywdev/FuzeFront/issues/94
+- GitHub issue: https://github.com/FuzeOne/FuzeFront/issues/94
 - PR #93; ruleset id `17974934`; `governance/hardening-convention.md`; `repo-hardening` skill
 
 ---

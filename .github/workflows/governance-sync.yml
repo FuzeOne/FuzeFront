@@ -1,4 +1,4 @@
-# fuze:managed template=governance-sync.yml baseline=v1 digest=sha256:2c25882e292c4a7a655e40e9fd1e52b4f0a82301ca4d7fab06ef979afdb7743f
+# fuze:managed template=governance-sync.yml baseline=v1 digest=sha256:f4495ba84c0d0d504becaa3b7164dc21cb3b2d5f2dc85d1177e48310d62ae7b1
 name: Governance Sync
 
 # Per-repo, CI-time governance reconciliation (stamped by sdlc-bootstrap).
@@ -58,7 +58,7 @@ name: Governance Sync
 # passed, which only ever happens when that mint succeeded. An unmarked workflow (a repo's
 # own, or a marker deliberately removed to fork one) is still never touched.
 #
-# No FUZESDLC_DEPLOY_KEY secret -> SKIPS with a notice (never red). Safe to land before the
+# No FuzeSDLC read credential -> SKIPS with a notice (never red). Safe to land before the
 # key is distributed.
 
 on:
@@ -86,7 +86,7 @@ on:
   # a name like `fuze:spread-cron-minute` would have matched BOTH rules.)
   # ─────────────────────────────────────────────────────────────────────────────────────
   schedule:
-    - cron: '16 * * * *'   # fuze:cron-minute-spread — hourly; minute derived per repo at install time
+    - cron: '26 * * * *'   # fuze:cron-minute-spread — hourly; minute derived per repo at install time
 
   workflow_dispatch:
 
@@ -114,19 +114,28 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           fetch-depth: 0
 
-      - name: Skip if not onboarded or key absent
+      - name: Select FuzeSDLC read credential
         id: guard
         env:
-          KEY: ${{ secrets.FUZESDLC_DEPLOY_KEY }}
+          APP_ID: ${{ secrets.FUZESDLC_READ_APP_ID }}
+          APP_KEY: ${{ secrets.FUZESDLC_READ_APP_PRIVATE_KEY }}
+          DEPLOY_KEY: ${{ secrets.FUZESDLC_DEPLOY_KEY }}
         run: |
           if [ ! -f .fuze/manifest.json ]; then
             echo "::notice::no .fuze/manifest.json — repo not onboarded; skipping."
             echo "ok=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$KEY" ]; then
-            echo "::notice::FUZESDLC_DEPLOY_KEY not set — cannot fetch the canonical; skipping (set the read-only key to enable)."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
+          elif [ -n "$APP_ID" ] && [ -n "$APP_KEY" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "mode=app" >> "$GITHUB_OUTPUT"
+          elif [ -n "$APP_ID" ] || [ -n "$APP_KEY" ]; then
+            echo "::error::FuzeSDLC read App credentials are incomplete."
+            exit 1
+          elif [ -n "$DEPLOY_KEY" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "mode=ssh" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No FuzeSDLC read credential; skipping."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Resolve baselineRef
@@ -136,11 +145,32 @@ jobs:
           BR=$(python3 -c "import json;print(json.load(open('.fuze/manifest.json')).get('baselineRef','main'))")
           echo "ref=${BR:-main}" >> "$GITHUB_OUTPUT"
 
-      - name: Fetch FuzeSDLC canonical (read-only key)
-        if: steps.guard.outputs.ok == 'true'
+      - name: Mint FuzeSDLC read token
+        id: sdlc_read_token
+        if: steps.guard.outputs.mode == 'app'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.FUZESDLC_READ_APP_ID }}
+          private-key: ${{ secrets.FUZESDLC_READ_APP_PRIVATE_KEY }}
+          owner: FuzeOne
+          repositories: FuzeSDLC
+          permission-contents: read
+
+      - name: Fetch FuzeSDLC canonical (read-only App)
+        if: steps.guard.outputs.mode == 'app'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          repository: izzywdev/FuzeSDLC
+          repository: FuzeOne/FuzeSDLC
+          ref: ${{ steps.ref.outputs.ref }}
+          token: ${{ steps.sdlc_read_token.outputs.token }}
+          persist-credentials: false
+          path: .fuzesdlc-canonical
+
+      - name: Fetch FuzeSDLC canonical (read-only deploy key)
+        if: steps.guard.outputs.mode == 'ssh'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: FuzeOne/FuzeSDLC
           ref: ${{ steps.ref.outputs.ref }}
           ssh-key: ${{ secrets.FUZESDLC_DEPLOY_KEY }}
           path: .fuzesdlc-canonical
@@ -447,10 +477,12 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
 
-      - name: Skip if not onboarded or key absent
+      - name: Select FuzeSDLC read credential
         id: guard
         env:
-          KEY: ${{ secrets.FUZESDLC_DEPLOY_KEY }}
+          APP_ID: ${{ secrets.FUZESDLC_READ_APP_ID }}
+          APP_KEY: ${{ secrets.FUZESDLC_READ_APP_PRIVATE_KEY }}
+          DEPLOY_KEY: ${{ secrets.FUZESDLC_DEPLOY_KEY }}
         run: |
           if [ -z "${DEFAULT_BRANCH:-}" ]; then
             echo "::warning::could not resolve this repository's default branch from the event payload — skipping rather than guessing a push target."
@@ -458,11 +490,18 @@ jobs:
           elif [ ! -f .fuze/manifest.json ]; then
             echo "::notice::no .fuze/manifest.json — repo not onboarded; skipping."
             echo "ok=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$KEY" ]; then
-            echo "::notice::FUZESDLC_DEPLOY_KEY not set — cannot fetch the canonical; skipping (set the read-only key to enable)."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
+          elif [ -n "$APP_ID" ] && [ -n "$APP_KEY" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "mode=app" >> "$GITHUB_OUTPUT"
+          elif [ -n "$APP_ID" ] || [ -n "$APP_KEY" ]; then
+            echo "::error::FuzeSDLC read App credentials are incomplete."
+            exit 1
+          elif [ -n "$DEPLOY_KEY" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "mode=ssh" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No FuzeSDLC read credential; skipping."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Resolve baselineRef
@@ -490,11 +529,32 @@ jobs:
           echo "sha=$sha"   >> "$GITHUB_OUTPUT"
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
 
-      - name: Fetch FuzeSDLC canonical (read-only key)
-        if: steps.guard.outputs.ok == 'true'
+      - name: Mint FuzeSDLC read token
+        id: sdlc_read_token
+        if: steps.guard.outputs.mode == 'app'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.FUZESDLC_READ_APP_ID }}
+          private-key: ${{ secrets.FUZESDLC_READ_APP_PRIVATE_KEY }}
+          owner: FuzeOne
+          repositories: FuzeSDLC
+          permission-contents: read
+
+      - name: Fetch FuzeSDLC canonical (read-only App)
+        if: steps.guard.outputs.mode == 'app'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          repository: izzywdev/FuzeSDLC
+          repository: FuzeOne/FuzeSDLC
+          ref: ${{ steps.ref.outputs.ref }}
+          token: ${{ steps.sdlc_read_token.outputs.token }}
+          persist-credentials: false
+          path: .fuzesdlc-canonical
+
+      - name: Fetch FuzeSDLC canonical (read-only deploy key)
+        if: steps.guard.outputs.mode == 'ssh'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: FuzeOne/FuzeSDLC
           ref: ${{ steps.ref.outputs.ref }}
           ssh-key: ${{ secrets.FUZESDLC_DEPLOY_KEY }}
           path: .fuzesdlc-canonical
@@ -713,7 +773,25 @@ jobs:
             # on several error paths and never echoes a header, and some of these repos are
             # public.
             AUTH_B64=$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)
-            git config --local --unset-all "http.https://github.com/.extraheader" || true
+            # UNSET EVERY CREDENTIAL ACTIONS/CHECKOUT INJECTED, NOT ONE LITERAL KEY. This used to
+            # unset only "http.https://github.com/.extraheader". actions/checkout v7 persists its
+            # token through a SECOND mechanism -- an `includeIf.gitdir:` conditional include that
+            # points at a credentials file under RUNNER_TEMP, which `git config --local --unset`
+            # cannot reach -- so git still sent two Authorization headers and GitHub answered
+            #     remote: Duplicate header: "Authorization"
+            #     fatal: ... The requested URL returned error: 400
+            # Observed on FuzeFront run 41980526948 (and hourly before it): every sweep that had
+            # something to push failed here, so a changed baseline NEVER reached the repo, while
+            # the "nothing to reconcile" runs stayed green and hid it. The PR-mode push above has
+            # had this exact fix since FuzeSDLC#290; the sweep path was missed.
+            for k in $(git config --local --name-only --get-regexp '^http\..*\.extraheader$' 2>/dev/null || true); do
+              git config --local --unset-all "$k" || true
+            done
+            for k in $(git config --local --name-only --get-regexp '^includeIf\.gitdir:' 2>/dev/null || true); do
+              for v in $(git config --local --get-all "$k" 2>/dev/null || true); do
+                git config --local --unset "$k" "$v" || true
+              done
+            done
             git config --local "http.https://github.com/.extraheader" "AUTHORIZATION: basic ${AUTH_B64}"
             unset AUTH_B64
 
@@ -731,7 +809,44 @@ jobs:
             cat /tmp/gs-sweep-push.log
             git config --local --unset-all "http.https://github.com/.extraheader" || true
             if [ "$push_rc" -ne 0 ]; then
-              echo "::error::Failed to push the governance reconciliation to ${SWEEP_BRANCH} (git exit ${push_rc}). If the lease was stale, something else wrote the sweep branch between this run's fetch and its push; the next sweep rebuilds it."
+              # CLASSIFY, and carry the server's own words in the ANNOTATION.
+              #
+              # This branch used to emit one fixed sentence blaming a stale lease and
+              # promising "the next sweep rebuilds it". In MendysRobotics that sentence was
+              # wrong on both counts and printed hourly for weeks while the sweep had in fact
+              # NEVER succeeded: 99/99 scheduled runs failed, refs/heads/governance-sync/sweep
+              # was never created, and no sweep PR ever existed (FuzeInfra#1415). Two
+              # separate defects kept that invisible for ~500 runs/day fleet-wide:
+              #
+              #   * The message described a TRANSIENT cause for a DETERMINISTIC failure, so
+              #     every reader concluded it would self-heal and nobody looked again.
+              #   * The server's actual reason reached only the job log. An agent session
+              #     behind a restrictive egress proxy cannot fetch Actions logs at all --
+              #     results-receiver.actions.githubusercontent.com and the sharded
+              #     productionresultssa*.blob.core.windows.net hosts answer 403 to CONNECT.
+              #     Check-run annotations come back from api.github.com, which those sessions
+              #     CAN read, so an annotation that carries the reason is the difference
+              #     between a diagnosable failure and a permanent mystery.
+              #
+              # PR mode above already classifies its own 403 for exactly this reason (and for
+              # exactly this lesson: "a diagnostic that names the wrong cause is worse than
+              # none"). This is sweep mode catching up to it.
+              #
+              # THE EXIT CODE IS LOAD-BEARING in the hint. git exits 1 when the SERVER
+              # rejected a ref -- non-fast-forward, a stale lease, a declining hook -- and
+              # 128 on a FATAL: auth failure, repository not found, a malformed Authorization
+              # header. So a 128 RULES THE LEASE OUT no matter what the lease looked like,
+              # which is why the lease arm below also requires a non-empty OLD_SWEEP_SHA.
+              push_err="$(tail -20 /tmp/gs-sweep-push.log | tr -d '\r' | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+              if grep -qE "Write access to repository not granted|Permission to .* denied|error: 403" /tmp/gs-sweep-push.log; then
+                echo "::error::Cannot push the governance reconciliation to ${SWEEP_BRANCH}: the ${PUSH_IDENTITY} identity has NO WRITE ACCESS (HTTP 403). A permission problem, not a race -- retrying cannot help. Check the fuze-agent App is installed on this repo with contents:write. git said:%0A${push_err}"
+              elif grep -qE "refusing to allow (a|an) (GitHub App|OAuth App|Personal Access Token)" /tmp/gs-sweep-push.log; then
+                echo "::error::Cannot push the governance reconciliation to ${SWEEP_BRANCH}: the push carries .github/workflows changes but ${PUSH_IDENTITY} lacks the workflows permission. The workflows-scoped mint is continue-on-error, so check THAT step's own outcome -- a silent mint failure lands here. git said:%0A${push_err}"
+              elif [ -n "${OLD_SWEEP_SHA:-}" ] && grep -qE "stale info|fetch first|non-fast-forward|\[rejected\]" /tmp/gs-sweep-push.log; then
+                echo "::error::The lease on ${SWEEP_BRANCH} was stale -- something wrote the branch between this run's fetch and its push. THIS one is genuinely transient: the next sweep rebuilds the branch from ${DEFAULT_BRANCH}. git said:%0A${push_err}"
+              else
+                echo "::error::Failed to push the governance reconciliation to ${SWEEP_BRANCH} (git exit ${push_rc}, identity ${PUSH_IDENTITY}, lease ${OLD_SWEEP_SHA:-none}). Do NOT assume this self-heals -- check this workflow's own run history before believing it does. git said:%0A${push_err}"
+              fi
               exit 1
             fi
             echo "::notice::Pushed $COMMITTABLE managed file(s) and $RECONCILED governed workflow file(s) to ${SWEEP_BRANCH} using ${PUSH_IDENTITY}."

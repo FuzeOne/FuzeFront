@@ -17,6 +17,7 @@ import {
   integrationTypeOf,
   appHref,
 } from '../platform/appManifest'
+import { MobileDistributionLinks } from '../components/MobileDistributionLinks'
 
 /**
  * The application menu (frame 01-app-menu): a launcher grid of registered AND
@@ -27,16 +28,10 @@ import {
 function ApplicationsPage() {
   const navigate = useNavigate()
   const { apps, loading, error } = useRegisteredApps()
-  const { user } = useCurrentUser()
   const { activeOrganizationId } = useOrganizations()
   const isPersonalContext = activeOrganizationId === null
-  const isEmployee = isEmployeeUser(user?.roles)
 
   const visibleApps = apps.filter(app => {
-    if (app.slug === 'executive') {
-      if (isPersonalContext) return false
-      if (activeOrganizationId === ROOT_ORG_ID && !isEmployee) return false
-    }
     const manifest = app.manifest as any
     const orgRequired =
       manifest?.requiresOrgContext === true ||
@@ -357,6 +352,7 @@ function ApplicationsLauncher({
                 {app.status}
               </Badge>
             </div>
+            <MobileDistributionLinks app={app} />
           </div>
         ))}
 

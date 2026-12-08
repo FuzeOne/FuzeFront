@@ -16,7 +16,7 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "start": "node dist/main.js",
-    "clean": "rimraf dist",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "prepublishOnly": "npm run clean && npm run build",
     "generate:descriptions": "npm run build && node scripts/generate-descriptions.mjs"
   },
@@ -26,7 +26,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/izzywdev/FuzeFront.git",
+    "url": "git+https://github.com/FuzeOne/FuzeFront.git",
     "directory": "packages/mcp-gateway"
   },
   "engines": {

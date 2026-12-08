@@ -5,7 +5,7 @@
 > `@fuzefront/custom-hostname-client` is generated from a byte-stable input.
 
 The real service lives at
-[`izzywdev/FuzeInfra:services/custom-hostname-api/`](https://github.com/izzywdev/FuzeInfra/tree/main/services/custom-hostname-api)
+[`FuzeOne/FuzeInfra:services/custom-hostname-api/`](https://github.com/FuzeOne/FuzeInfra/tree/main/services/custom-hostname-api)
 and runs cluster-internal at
 `http://custom-hostname-api.fuzeinfra.svc.cluster.local:8080`.
 

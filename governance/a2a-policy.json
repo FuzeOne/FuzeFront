@@ -8,18 +8,18 @@
       "owner": "@izzywdev",
       "$comment": "Repos with a2a.enabled=true and zero bundle skills declared on their serving roles, measured on their LIVE default branch 2026-08-23 (FuzeSDLC governance/a2a-policy.json, unmodified list). Claiming a repo's entry means giving its serving role(s) a real skills[] list pointing at a real .claude/skills/<name>/SKILL.md bundle that documents its actual domain behaviour — product/domain authorship, owned by frontend-engineer/backend-engineer per repo, not a2a-maintainer. Removing the last entry is the trigger to set adoption=fail.",
       "knownUnadopted": [
-        "izzywdev/fuzeagent",
-        "izzywdev/fuzebi",
-        "izzywdev/fuzehub",
-        "izzywdev/fuzeplan",
-        "izzywdev/fuzesales",
-        "izzywdev/fuzeservice",
-        "izzywdev/fuzex"
+        "FuzeOne/FuzeAgent",
+        "FuzeOne/FuzeBI",
+        "FuzeOne/FuzeHub",
+        "FuzeOne/FuzePlan",
+        "FuzeOne/FuzeSales",
+        "FuzeOne/FuzeService",
+        "FuzeOne/FuzeX"
       ]
     }
   },
   "image": {
-    "repository": "ghcr.io/izzywdev/fuze-a2a",
+    "repository": "ghcr.io/izzywdev/fuzefront-a2a",
     "$comment": "CORRECTED 2026-09-03 (gate_a2a.py v1.12.0, FuzeSDLC). This field used to be deliberately left at `ghcr.io/izzywdev/fuzeagent-a2a` on the theory that it was the FuzeSDLC-canonical default and gate_a2a.py's I1 check compared every repo's declared image against IT, so 'fixing' it here would have diverged from the fleet default rather than tracked it. That is no longer true: gate_a2a.py's own SHARED_IMAGE constant has SINCE been corrected fleet-wide to `ghcr.io/izzywdev/fuze-a2a` (see the script's own comment above SHARED_IMAGE — the old constant contradicted the frozen contract's `values-interface.schema.json` default and was punishing conformant repos), and this repo's local policy file is read via a SHALLOW dict merge over the gate's DEFAULT_POLICY (load_policy() `merged.update(data)`), so leaving this key at the old stale string was silently RE-INTRODUCING the exact bug the gate fix was meant to remove, and produced a false I1 finding against FuzeFront's own correctly-declared `fuze-a2a` image in values.yaml/values-prod.yaml. Now tracks the gate's corrected constant; verified: `python3 scripts/gate_a2a.py <this-repo> --all` reports zero I1 findings after this change."
   },
   "creds": {

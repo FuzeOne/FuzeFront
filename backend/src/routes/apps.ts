@@ -5,12 +5,12 @@ import { db } from '../config/database'
 import { authenticateToken, requireRole } from '../middleware/auth'
 import { requireAppPermission } from '../middleware/permissions'
 import { App } from '../types/shared'
-import { isPrefixedIdsEnabled } from '../identity/flags'
 import { prefixDtoIds } from '../identity/serializer'
 // Health probing lives in its own module so it can be unit-tested without a
 // database — see appHealth.ts for why a 404 is no longer 'healthy'.
 import { checkAppHealth, probeOrigin } from './appHealth'
 import { ROOT_ORG_ID } from '../migrations/015_seed_root_platform_organization'
+import { isRootOrgPlatformAdmin } from '../utils/platformAdmin'
 
 const router = express.Router()
 
@@ -193,9 +193,9 @@ function requireAppAction(action: 'update' | 'delete') {
           return next()
         }
       } else if (!app.organization_id) {
-        // Un-owned legacy app: only a platform admin may touch it.
-        const roles: string[] = req.user.roles || []
-        if (roles.includes('admin')) {
+        // Un-owned legacy app: only a platform admin (owner/admin of the ROOT
+        // org — a policy, not the `admin` role string) may touch it.
+        if (await isRootOrgPlatformAdmin(req.user.id)) {
           req.app_row = app
           return next()
         }
@@ -224,6 +224,112 @@ async function getMemberOrgIds(userId: string): Promise<string[]> {
     .where('status', 'active')
     .select('organization_id')
   return rows.map((r: any) => r.organization_id).filter(Boolean)
+}
+
+// FFRNT-377 / S2 — effective-access parity for THIS local route.
+//
+// The ingress routes `/api/apps` to applications-service in a real deploy, whose
+// app-registry `list()` scopes reads to the caller's EFFECTIVE org set
+// (memberships ∪ orgs they OWN) when `fuzefront.app-registry.effective-access`
+// is ON. This route serves `/api/apps` only under docker-compose and this file's
+// integration tests, but its doc contract (above `scopeAppsQuery`) requires it to
+// AGREE with that production rule — otherwise an org owner with no membership row
+// sees their org's apps in prod but not locally/in tests. These helpers restore
+// that parity; they mirror applications-service `caller.ts` exactly.
+const EFFECTIVE_ACCESS_FLAG = 'fuzefront.app-registry.effective-access'
+
+interface AppsFlagsClient {
+  getBooleanValue(key: string, def: boolean, ctx?: Record<string, unknown>): Promise<boolean>
+}
+
+function loadFlagsClient(): AppsFlagsClient | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const mod = require('@fuzefront/feature-flags')
+    return typeof mod.getClient === 'function' ? mod.getClient() : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Shipped ON (owner directive 2026-11-03). Fails OPEN (true) on an absent client
+ * or evaluation error — safe here, and ONLY here among this backend's flags,
+ * because the widening it gates is bounded to the caller's OWN orgs and so can
+ * never over-expose another tenant's data (see the applications-service
+ * isEffectiveAccessEnabled doc). OFF is the kill-switch back to raw membership.
+ */
+async function isEffectiveAccessEnabled(userId: string): Promise<boolean> {
+  const client = loadFlagsClient()
+  if (!client) return true
+  const context = {
+    environment: process.env.NODE_ENV === 'production' ? 'prod' : process.env.FLAG_ENV || 'local',
+    app: 'fuzefront-backend',
+    ...(userId ? { userId } : {}),
+  }
+  try {
+    return await client.getBooleanValue(EFFECTIVE_ACCESS_FLAG, true, context)
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Orgs the caller OWNS (`organizations.owner_id`), ACTIVE only — a distinct
+ * relationship from a membership row. `is_active = true` because org delete is a
+ * soft-delete that leaves `owner_id` intact; without it an owner would keep
+ * reading a deactivated org's apps. Fails CLOSED to [] on error (reads fall back
+ * to memberships), but logs so a real fault is distinguishable.
+ */
+async function getOwnedOrgIds(userId: string): Promise<string[]> {
+  try {
+    const rows = await db('organizations')
+      .where('owner_id', userId)
+      .where('is_active', true)
+      .select('id')
+    return rows.map((r: any) => r.id).filter(Boolean)
+  } catch (error) {
+    console.error(
+      '[apps] getOwnedOrgIds failed for user %s; owner reads fall back to memberships only',
+      userId,
+      error
+    )
+    return []
+  }
+}
+
+/**
+ * The caller's EFFECTIVE read-org set: memberships ∪ owned orgs when the flag is
+ * on, raw memberships otherwise. Keeps scopeAppsQuery in lock-step with the
+ * production app-registry list().
+ */
+async function getEffectiveReadOrgIds(userId: string): Promise<string[]> {
+  const memberOrgIds = await getMemberOrgIds(userId)
+  if (!(await isEffectiveAccessEnabled(userId))) return memberOrgIds
+  const ownedOrgIds = await getOwnedOrgIds(userId)
+  return Array.from(new Set([...memberOrgIds, ...ownedOrgIds]))
+}
+
+const PRIVATE_OWNER_ONLY_FLAG = 'fuzefront.app-registry.private-owner-only'
+
+/**
+ * FFRNT-379 / S4 — release flag, default OFF (fails to OFF on absent client or
+ * error: the prior behavior). Returns null when OFF (pre-S4 scoping), or the org
+ * ids the caller OWNS when ON (the owner-context allowed to read `private`).
+ */
+async function getPrivateOwnerScope(userId: string): Promise<string[] | null> {
+  const client = loadFlagsClient()
+  if (!client) return null
+  try {
+    const on = await client.getBooleanValue(PRIVATE_OWNER_ONLY_FLAG, false, {
+      environment: process.env.NODE_ENV === 'production' ? 'prod' : process.env.FLAG_ENV || 'local',
+      app: 'fuzefront-backend',
+      ...(userId ? { userId } : {}),
+    })
+    return on ? await getOwnedOrgIds(userId) : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -255,23 +361,52 @@ async function getMemberOrgIds(userId: string): Promise<string[]> {
  *
  * The caller may see an app when ANY of:
  *   - its visibility is 'public'/'marketplace', OR
- *   - its visibility is 'organization'/'private' AND its organization_id is
- *     one the caller is an active member of.
+ *   - its visibility is 'organization'/'private' AND its organization_id is in
+ *     the caller's EFFECTIVE read-org set — active memberships, plus orgs the
+ *     caller OWNS when fuzefront.app-registry.effective-access is ON (FFRNT-377),
+ *     matching the production list() rule. The callers pass
+ *     getEffectiveReadOrgIds(), not raw getMemberOrgIds().
  * An organization/private app of an org the caller does NOT belong to is
  * excluded either way (BOLA). Does not implement the app-registry's
  * platform-admin bypass or scoped-portal gate (portal_apps) — this table
  * predates that multi-tenant portal concept; only the core visibility/org
  * rule is kept in parity here.
  */
-function scopeAppsQuery(query: any, memberOrgIds: string[]) {
+function scopeAppsQuery(
+  query: any,
+  readOrgIds: string[],
+  privateOwnerScope: string[] | null = null
+) {
   return query.where(function (this: any) {
     this.whereIn('apps.visibility', ['public', 'marketplace'])
-    if (memberOrgIds.length > 0) {
-      this.orWhere((ownOrg: any) => {
-        ownOrg
-          .whereIn('apps.visibility', ['organization', 'private'])
-          .whereIn('apps.organization_id', memberOrgIds)
-      })
+    if (privateOwnerScope === null) {
+      // pre-S4 (flag OFF): `private` is read like `organization`.
+      if (readOrgIds.length > 0) {
+        this.orWhere((ownOrg: any) => {
+          ownOrg
+            .whereIn('apps.visibility', ['organization', 'private'])
+            .whereIn('apps.organization_id', readOrgIds)
+        })
+      }
+    } else {
+      // FFRNT-379 / S4 (flag ON): `organization` stays org-wide; `private` is
+      // owner-only. This local table has no created_by column, so the creator
+      // arm of the production rule has no equivalent here — only the owner arm
+      // applies (strictly narrower, fail-closed).
+      if (readOrgIds.length > 0) {
+        this.orWhere((ownOrg: any) => {
+          ownOrg
+            .where('apps.visibility', 'organization')
+            .whereIn('apps.organization_id', readOrgIds)
+        })
+      }
+      if (privateOwnerScope.length > 0) {
+        this.orWhere((owned: any) => {
+          owned
+            .where('apps.visibility', 'private')
+            .whereIn('apps.organization_id', privateOwnerScope)
+        })
+      }
     }
   })
 }
@@ -281,10 +416,11 @@ router.get('/health', appsReadLimiter, authenticateToken, async (req: any, res) 
   try {
     // HIGH-4: scope to the caller's orgs + public/marketplace visibility
     // instead of returning every active app on the platform.
-    const memberOrgIds = await getMemberOrgIds(req.user.id)
+    const readOrgIds = await getEffectiveReadOrgIds(req.user.id)
     const apps = await scopeAppsQuery(
       db('apps').where('is_active', true),
-      memberOrgIds
+      readOrgIds,
+      await getPrivateOwnerScope(req.user.id)
     ).orderBy('name')
 
     // Resolve same-origin remote entries against the origin this request
@@ -310,9 +446,7 @@ router.get('/health', appsReadLimiter, authenticateToken, async (req: any, res) 
       })
     )
 
-    const flagCtx = { userId: req.user?.id }
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
-    res.json(healthChecks.map((item: any) => prefixDtoIds(item, prefixed, { id: 'app' })))
+    res.json(healthChecks.map((item: any) => prefixDtoIds(item, { id: 'app' })))
   } catch (error) {
     console.error('Error checking app health:', error)
     res.status(500).json({ error: 'Failed to check app health' })
@@ -360,10 +494,11 @@ router.get('/', appsReadLimiter, authenticateToken, async (req: any, res) => {
     const { healthyOnly } = req.query
 
     // HIGH-4: object-level read scoping (org membership + visibility).
-    const memberOrgIds = await getMemberOrgIds(req.user.id)
+    const readOrgIds = await getEffectiveReadOrgIds(req.user.id)
     const apps = await scopeAppsQuery(
       db('apps').where('is_active', true),
-      memberOrgIds
+      readOrgIds,
+      await getPrivateOwnerScope(req.user.id)
     ).orderBy('name')
 
     // Get health status for all apps.
@@ -401,8 +536,6 @@ router.get('/', appsReadLimiter, authenticateToken, async (req: any, res) => {
       })
     )
 
-    const flagCtx = { userId: req.user?.id }
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
 
     // If healthyOnly is requested, filter by health status
     if (healthyOnly === 'true') {
@@ -410,11 +543,11 @@ router.get('/', appsReadLimiter, authenticateToken, async (req: any, res) => {
       res.json(
         healthyApps.map((app: any) => {
           const { isHealthy, ...appWithoutHealth } = app
-          return prefixDtoIds(appWithoutHealth, prefixed, { id: 'app' })
+          return prefixDtoIds(appWithoutHealth, { id: 'app' })
         })
       )
     } else {
-      res.json(appsWithHealth.map((app: any) => prefixDtoIds(app, prefixed, { id: 'app' })))
+      res.json(appsWithHealth.map((app: any) => prefixDtoIds(app, { id: 'app' })))
     }
   } catch (error) {
     console.error('Error fetching apps:', error)
@@ -625,9 +758,7 @@ router.post(
         installCount: 0,
       }
 
-      const flagCtx = { userId: req.user?.id }
-      const prefixed = await isPrefixedIdsEnabled(flagCtx)
-      res.status(201).json(prefixDtoIds(newApp, prefixed, { id: 'app' }))
+      res.status(201).json(prefixDtoIds(newApp, { id: 'app' }))
     } catch (error: any) {
       console.error('Error creating app:', error)
 
@@ -925,9 +1056,7 @@ router.post(
       // must never become part of the format string (log-injection).
       console.log('App self-registered successfully', { appName: name })
 
-      const flagCtx = { userId: req.user?.id }
-      const prefixed = await isPrefixedIdsEnabled(flagCtx)
-      res.status(201).json(prefixDtoIds(newApp, prefixed, { id: 'app' }))
+      res.status(201).json(prefixDtoIds(newApp, { id: 'app' }))
     } catch (error: any) {
       console.error('Error in self-registration:', error)
 
@@ -961,9 +1090,7 @@ router.post(
               isMarketplaceApproved: false,
               installCount: 0,
             }
-            const flagCtx2 = { userId: req.user?.id }
-            const prefixed2 = await isPrefixedIdsEnabled(flagCtx2)
-            return res.status(200).json(prefixDtoIds(app, prefixed2, { id: 'app' }))
+            return res.status(200).json(prefixDtoIds(app, { id: 'app' }))
           }
         } catch (fetchError) {
           console.error('Error fetching existing app:', fetchError)

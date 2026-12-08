@@ -14,7 +14,7 @@ const config: PermitConfig = {
   pdp: process.env.PERMIT_PDP_URL || 'http://localhost:7766',
   debug: process.env.PERMIT_DEBUG === 'true',
   syncInterval: parseInt(process.env.PERMIT_SYNC_INTERVAL || '10000'),
-  // FINDING (izzywdev/FuzeFront authz-live-s2s): this config previously had NO
+  // FINDING (FuzeOne/FuzeFront authz-live-s2s): this config previously had NO
   // bound on `permit.check()` at all — unlike `backend/src/config/permit.ts`,
   // which was fixed for exactly this in FuzeFront#760 ("permit-schema-sync"
   // hanging forever on a connect-but-never-respond PDP). A `/authz/check` call

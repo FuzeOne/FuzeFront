@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom'
+import { Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@fuzefront/design-system'
 import {
   useCurrentUser,
   useAppContext,
+  useOrganizations,
   MenuItem,
   resetWorkspaceSessionIfUserChanged,
 } from './lib/shared'
@@ -17,6 +18,7 @@ import {
 import { AccountsProvider } from './contexts/AccountsContext'
 import { useT } from '@fuzefront/i18n'
 import { installBridge, bridge } from './platform/bridge'
+import { resolveFederatedTenantId } from './platform/tenantContext'
 import { AppRegistryProvider } from './platform/appRegistry'
 import { FeatureFlagProvider, useFlag, useFlagState } from './platform/featureFlags'
 import StandaloneAppSurface from './components/StandaloneAppSurface'
@@ -24,6 +26,8 @@ import ApplicationsPage from './pages/ApplicationsPage'
 import AddApplicationPage from './pages/AddApplicationPage'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
+import { VerifyCheckInboxPage, VerifyLandingPage, ResetPage } from './pages/AuthExperiencePages'
+import { isAuthExperienceEnabled } from '@fuzefront/auth-ui'
 import DashboardPage from './pages/DashboardPage'
 import AdminPage from './pages/AdminPage'
 import OrganizationPage from './pages/OrganizationPage'
@@ -41,6 +45,9 @@ import AcceptInvitePage from './pages/AcceptInvitePage'
 import BillingPage from './pages/BillingPage'
 import AccountSecurityPage from './pages/AccountSecurityPage'
 import AccountConnectionsPage from './pages/AccountConnectionsPage'
+import AccountPasswordPage from './pages/AccountPasswordPage'
+import AccountMfaPage from './pages/AccountMfaPage'
+import AccountVerifyPhonePage from './pages/AccountVerifyPhonePage'
 import PortalsDirectory from './pages/PortalsDirectory'
 import PortalBillingPage from './pages/PortalBillingPage'
 import MyOrganizationsPage from './pages/MyOrganizationsPage'
@@ -55,6 +62,7 @@ import ConfigCatalogPage from './pages/ConfigCatalogPage'
 import ConfigKeyDefinitionPage from './pages/ConfigKeyDefinitionPage'
 import ConfigAuditHistoryPage from './pages/ConfigAuditHistoryPage'
 import ConnectorsPage from './pages/ConnectorsPage'
+import ConnectorDetailPage from './pages/ConnectorDetailPage'
 import { PortalShell, PortalLoginFlow, isMultiTenantPortalsEnabled } from '@fuzefront/portal-branding-ui'
 import FuzePickerMentionsPage from './pages/FuzePickerMentionsPage'
 import {
@@ -62,6 +70,8 @@ import {
   TranslationWorkbenchFlow,
   SelectionListAccessFlow,
   SelectionListPickerHarness,
+  SharedListsFeatureProvider,
+  SHARED_LISTS_FLAG_KEY,
 } from '@fuzeone/selection-lists-ui'
 import { useSelectionListsAuth } from './lib/selectionListsAuth'
 
@@ -69,6 +79,7 @@ import { useSelectionListsAuth } from './lib/selectionListsAuth'
 function AuthWrapper({ children }: { children: React.ReactNode }) {
   const { state, dispatch } = useAppContext()
   const { t } = useT()
+  const navigate = useNavigate()
   const [isLoading, setIsLoading] = useState(true)
   // Set when an "add account" sign-in succeeded but the roster was already at
   // MAX_PARALLEL_ACCOUNTS. The session is discarded and the user is told why,
@@ -197,6 +208,7 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
           payload: menuRef.current.filter(m => m.appId !== appId),
         })
       },
+      onNavigate: path => navigate(path),
       socket: {
         on: (event, handler) => websocketService.onServer(event, handler),
         off: (event, handler) => websocketService.offServer(event, handler),
@@ -204,10 +216,19 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
         isConnected: () => websocketService.isConnected(),
       },
     })
-  }, [dispatch])
+  }, [dispatch, navigate])
 
   useEffect(() => {
     const activeOrg = state.organizations.find(o => o.id === state.activeOrganizationId)
+    // Personal is presented as `activeOrganizationId === null`, but it is
+    // persisted and authorized through the user's provisioned personal org.
+    // Federated products need that canonical tenant just as they need an
+    // explicitly selected organization.
+    const tenantId = resolveFederatedTenantId({
+      activeOrganizationId: state.activeOrganizationId,
+      organizations: state.organizations,
+      personalTenantId: state.personalTenantId,
+    })
     bridge.setContext({
       user: state.user
         ? {
@@ -220,12 +241,13 @@ function AuthWrapper({ children }: { children: React.ReactNode }) {
       activeApp: state.activeApp
         ? { id: state.activeApp.id, name: state.activeApp.name }
         : null,
+      tenantId,
       activeOrganization: activeOrg
         ? { id: activeOrg.id, name: activeOrg.name }
         : null,
       isPlatformMode: true,
     })
-  }, [state.user, state.apps, state.activeApp, state.activeOrganizationId, state.organizations])
+  }, [state.user, state.apps, state.activeApp, state.activeOrganizationId, state.organizations, state.personalTenantId])
 
   if (isLoading) {
     return (
@@ -285,10 +307,53 @@ function App() {
             below AuthWrapper so the provisional session has already been
             adopted and the roster reflects real accounts. */}
         <AccountsProvider>
-          <AppContent />
+          <SharedListsHost>
+            <AppContent />
+          </SharedListsHost>
         </AccountsProvider>
       </FeatureFlagProvider>
     </AuthWrapper>
+  )
+}
+
+/**
+ * Mounts `SharedListsFeatureProvider` (SL9 shared lists, frames manifest
+ * `selection-lists-shared` -> `hostMounting`) for every selection-list surface:
+ * the `/settings/selection-lists*` routes and the public
+ * `/embed/selection-list-picker` harness.
+ *
+ * Release flag `fuzefront.selection-lists.shared-lists` (default OFF). Read
+ * through the shell's `useFlagState` with an explicit OFF fallback, so it is OFF
+ * (and `ready` is false, which defers every request-issuing consumer) while
+ * `/api/flags` is loading, and OFF with `ready` true on any fetch failure, with no session token
+ * (the public embed), and when the key is absent. `/api/flags` evaluates the
+ * flag WITHOUT an org context, so it is global, not per organization; no org
+ * context is invented here. The provider treats anything but boolean `true` as
+ * OFF and, while OFF, renders no shared-lists element and sends no
+ * `include_shared` / `visibility` param, so the shell behaves as before.
+ *
+ * `isPlatformOrg` is only a UI hint for the "Every organization" option; the
+ * service still enforces `publish_platform` through Permit. The provider renders
+ * no DOM of its own.
+ */
+function SharedListsHost({ children }: { children: ReactNode }) {
+  // `ready` is false until `/api/flags` settles. The package defers every
+  // request-issuing consumer (the public embedded picker mounts before the flag
+  // does) until then, so no consumer runs the 4.0.0 path first and the shared
+  // path again when the flag flips ON. A flag that cannot be read (no session
+  // token on the public embed, 5xx, network) settles to OFF with ready=true.
+  const { enabled: sharedLists, ready } = useFlagState(SHARED_LISTS_FLAG_KEY, false)
+  const { activeOrganization } = useOrganizations()
+  return (
+    <SharedListsFeatureProvider
+      sharedLists={sharedLists}
+      ready={ready}
+      isPlatformOrg={activeOrganization?.type === 'platform'}
+      organizationId={activeOrganization?.id}
+      organizationName={activeOrganization?.name}
+    >
+      {children}
+    </SharedListsFeatureProvider>
   )
 }
 
@@ -299,6 +364,18 @@ function AppContent() {
   // Public route: invitation accept page — handle before auth check
   if (currentPath.startsWith('/invitations/')) {
     return <AcceptInvitePage />
+  }
+
+  // Public auth-experience routes (FFRNT-360) — verify-email + password reset,
+  // behind `fuzefront.auth.experience` (default OFF; pre-auth-safe resolver, see
+  // @fuzefront/auth-ui flags.ts). They run before the auth check on purpose: the
+  // check-inbox screen is reached by a freshly signed-up (already authenticated)
+  // user, a verify link may be clicked while signed in, and /reset has no
+  // session at all. Flag OFF falls through to today's behaviour, unchanged.
+  if (isAuthExperienceEnabled()) {
+    if (currentPath === '/signup/verify') return <VerifyCheckInboxPage />
+    if (currentPath === '/verify/email') return <VerifyLandingPage />
+    if (currentPath === '/reset') return <ResetPage />
   }
 
   // Public picker harness — embeddable component demo/test surface.
@@ -386,7 +463,17 @@ function AppContent() {
             <Route path="/profile" element={<UserProfileManagement />} />
             <Route path="/account/security" element={<AccountSecurityPage />} />
             <Route path="/account/security/connections" element={<AccountConnectionsPage />} />
+            <Route path="/account/security/password" element={<AccountPasswordPage />} />
+            {/* The hub's two-factor card historically links here (approved account-security frame);
+                the MFA management surface lives at /account/security/mfa — keep one canonical route. */}
+            <Route path="/account/security/two-factor" element={<Navigate to="/account/security/mfa" replace />} />
+            <Route path="/account/security/mfa" element={<AccountMfaPage view="overview" />} />
+            <Route path="/account/security/mfa/add/authenticator" element={<AccountMfaPage view="authenticator" />} />
+            <Route path="/account/security/mfa/add/phone" element={<AccountMfaPage view="phone" />} />
+            <Route path="/account/security/mfa/recovery-codes" element={<AccountMfaPage view="recovery-codes" />} />
+            <Route path="/account/security/verify/phone" element={<AccountVerifyPhonePage />} />
             <Route path="/connectors" element={<ConnectorsPage />} />
+            <Route path="/connectors/:connectorId" element={<ConnectorDetailPage />} />
             <Route path="/billing" element={<BillingPage />} />
             <Route path="/billing/invoices" element={<BillingPage />} />
             <Route path="/billing/payments" element={<BillingPage />} />

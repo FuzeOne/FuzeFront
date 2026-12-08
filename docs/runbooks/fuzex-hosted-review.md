@@ -10,7 +10,7 @@ flags or opening a GitHub design-approval issue.
 
 1. Import the original `design/frames/<feature>` directory using FuzeX's
    `design-frames-client.mjs sync` or `sync-all`, specifying
-   `izzywdev/FuzeFront` as the source repository. The client computes
+   `FuzeOne/FuzeFront` as the source repository. The client computes
    `manifest.sourceStamp` using the same original-file hashing algorithm as
    `scripts/stamp-frames.mjs`. This is distinct from the hosted content stamp:
    import embeds CSS and records provenance, so the hosted bytes differ.
@@ -19,7 +19,7 @@ flags or opening a GitHub design-approval issue.
 3. Change `.fuze/fuzex-review.json` to `mode: "hosted"` and add a mapping under
    `features` from the repository feature directory to its hosted slug. For
    example, `"features": { "mfa-management": "mfa-management" }`. Keep
-   `sourceRepo: "izzywdev/FuzeFront"`. `baseUrl` must be the HTTPS public FuzeX
+   `sourceRepo: "FuzeOne/FuzeFront"`. `baseUrl` must be the HTTPS public FuzeX
    service prefix (currently planned as `https://app.fuzefront.com/apps/fuzex`).
 4. Run `node scripts/check-frames-first.mjs --files <covered-ui-path>` and land
    the mapping through the normal PR gate. Migrate additional features as their

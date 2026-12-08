@@ -9,7 +9,6 @@ import { v4 as uuidv4 } from 'uuid'
 import { mintId, toUuid } from '@izzywdev/fuzefront-identity'
 import { db } from '../config/database'
 import { authenticateToken } from '../middleware/auth'
-import { isPrefixedIdsEnabled } from '../identity/flags'
 import { prefixDtoIds } from '../identity/serializer'
 import { User } from '../types/shared'
 import { getOidcService } from '../services/oidc'
@@ -243,11 +242,10 @@ router.post('/login', async (req, res) => {
     // Self-heal provisioning in the background (does not block the response).
     selfHealProvisioningOnLogin(user.id)
 
-    const prefixed = await isPrefixedIdsEnabled({ userId: user.id })
     res.json({
       token,
-      user: prefixDtoIds(user as any, prefixed, { id: 'user' }),
-      ...prefixDtoIds({ sessionId }, prefixed, { sessionId: 'session' }),
+      user: prefixDtoIds(user as any, { id: 'user' }),
+      ...prefixDtoIds({ sessionId }, { sessionId: 'session' }),
     })
   } catch (error) {
     console.error(`💥 [${requestId}] Login error:`, {
@@ -309,9 +307,7 @@ const getUserRateLimiter = rateLimit({
 
 // GET /auth/user - Get current user
 router.get('/user', getUserRateLimiter, authenticateToken, async (req, res) => {
-  const flagCtx = { userId: (req as any).user?.id }
-  const prefixed = await isPrefixedIdsEnabled(flagCtx)
-  res.json({ user: prefixDtoIds((req as any).user as any, prefixed, { id: 'user' }) })
+  res.json({ user: prefixDtoIds((req as any).user as any, { id: 'user' }) })
 })
 
 /**
@@ -605,11 +601,10 @@ router.post('/oidc/password', passwordLoginRateLimiter, async (req, res) => {
     selfHealProvisioningOnLogin(user.id)
 
     console.log('🎉 Authentik password login successful', { requestId, userId: user.id })
-    const prefixedOidc = await isPrefixedIdsEnabled({ userId: user.id })
     return res.json({
       token,
-      user: prefixDtoIds(user as any, prefixedOidc, { id: 'user' }),
-      ...prefixDtoIds({ sessionId }, prefixedOidc, { sessionId: 'session' }),
+      user: prefixDtoIds(user as any, { id: 'user' }),
+      ...prefixDtoIds({ sessionId }, { sessionId: 'session' }),
     })
   } catch (error) {
     if (error instanceof InvalidCredentialsError) {
@@ -733,6 +728,21 @@ router.get('/oidc/callback', async (req, res) => {
     const user = await getOidcService().handleCallback(code as string, state as string, codeVerifier)
     console.log(`✅ [${requestId}] User authenticated via OIDC:`, user.email)
 
+    // MFA gate: social sign-in must not bypass an enrolled second factor. A user
+    // with an active factor gets NO session here; the code is redeemable only
+    // via POST /api/v1/security/session/exchange, which answers `mfa_required`.
+    const activeFactor = await db('mfa_factors').where({ user_id: user.id, status: 'active' }).first()
+    if (activeFactor) {
+      const ua = req.headers['user-agent']
+      const mfaCode = crypto.randomBytes(32).toString('hex')
+      putBrokerCode(mfaCode, {
+        mfaPendingUser: { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, roles: user.roles },
+        ctx: { ip: req.ip ?? null, userAgent: typeof ua === 'string' ? ua : null },
+        expiresAt: Date.now() + CODE_TTL_MS,
+      })
+      return res.redirect(`${FRONTEND_BASE}/?code=${mfaCode}`)
+    }
+
     // Create session id first so it can be embedded in the token
     const sessionId = toUuid(mintId('session'))
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
@@ -850,8 +860,14 @@ router.post('/token-exchange', async (req, res) => {
   if (!pending) {
     return res.status(401).json({ error: 'invalid or expired code' })
   }
-  const prefixedExchange = await isPrefixedIdsEnabled({})
-  return res.json(prefixDtoIds({ token: pending.token, sessionId: pending.sessionId }, prefixedExchange, { sessionId: 'session' }))
+  if (pending.mfaPendingUser) {
+    // This legacy endpoint cannot carry an MFA challenge. Fail closed, and put
+    // the (still-unexpired) code back so /api/v1/security/session/exchange can
+    // redeem it and return the `mfa_required` challenge.
+    putBrokerCode(code, pending)
+    return res.status(409).json({ error: 'mfa_required', code: 'MFA_REQUIRED' })
+  }
+  return res.json(prefixDtoIds({ token: pending.token, sessionId: pending.sessionId }, { sessionId: 'session' }))
 })
 
 export default router

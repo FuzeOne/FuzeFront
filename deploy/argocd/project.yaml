@@ -80,7 +80,7 @@ metadata:
 spec:
   description: FuzeFront products (consumers of FuzeInfra) — may deploy ONLY into their assigned namespaces.
   sourceRepos:
-    - https://github.com/izzywdev/FuzeFront.git
+    - https://github.com/FuzeOne/FuzeFront.git
   destinations:
     # The product's workloads.
     - namespace: fuzefront

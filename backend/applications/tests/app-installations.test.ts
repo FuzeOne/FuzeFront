@@ -34,6 +34,7 @@ import express from 'express'
 import rateLimit from 'express-rate-limit'
 import { v4 as uuidv4 } from 'uuid'
 import { mintId, toUuid } from '@izzywdev/fuzefront-identity'
+import { toWireId } from '../src/identity/serializer'
 
 // Raise the rate-limit ceilings BEFORE importing the router — it reads them at
 // module load. The limiter is deliberately NOT disabled: a control that switches
@@ -102,7 +103,7 @@ const OUTSIDER = {
 }
 
 const _orgTypeId = mintId('organization')
-const ORG_ID = toUuid(_orgTypeId) // bare UUID — DB inserts and response checks
+const ORG_ID = toUuid(_orgTypeId) // bare UUID — DB inserts
 const ORG_ID_WIRE = _orgTypeId // TypeID — HTTP request bodies
 
 const _otherOrgTypeId = mintId('organization')
@@ -134,8 +135,24 @@ async function insertApp(
   scopeLevel: 'personal' | 'organization' | 'both',
   organizationId: string | null,
   visibility: 'private' | 'organization' | 'public' | 'marketplace' = 'private',
-  manifest: Record<string, unknown> = {}
+  manifest: Record<string, unknown> = {},
+  extraCols: Record<string, unknown> = {}
 ) {
+  // Governance org-install-mode is now a first-class column (not manifest-
+  // derived at request time). Mirror migration 019's backfill so a fixture that
+  // declares its intent via the manifest gets the matching column value: an
+  // org-scoped / everyone-declaring app is 'everyone', an explicit self is
+  // 'self', otherwise 'both'.
+  const m = manifest as Record<string, unknown>
+  const orgInstallMode =
+    scopeLevel === 'organization' ||
+    m.orgLevelOnly === true ||
+    m.installMode === 'everyone' ||
+    m.organizationInstallMode === 'everyone'
+      ? 'everyone'
+      : m.organizationInstallMode === 'self'
+        ? 'self'
+        : 'both'
   await db('apps').insert({
     id,
     name,
@@ -144,7 +161,9 @@ async function insertApp(
     organization_id: organizationId,
     visibility,
     scope_level: scopeLevel,
+    org_install_mode: orgInstallMode,
     manifest: JSON.stringify(manifest),
+    ...extraCols,
   })
 }
 
@@ -291,10 +310,10 @@ describe('app installations', () => {
 
       expect(res.status).toBe(201)
       expect(res.body.installation).toMatchObject({
-        appId: BOTH_APP_ID,
+        appId: toWireId('app', BOTH_APP_ID),
         scope: 'personal',
         mode: 'self',
-        userId: OWNER.id,
+        userId: toWireId('user', OWNER.id),
         organizationId: null,
         status: 'active',
       })
@@ -344,7 +363,7 @@ describe('app installations', () => {
       expect(personal.body.installation).toMatchObject({
         scope: 'personal',
         mode: 'self',
-        userId: OWNER.id,
+        userId: toWireId('user', OWNER.id),
       })
 
       const selfOnly = await request(app)
@@ -367,7 +386,7 @@ describe('app installations', () => {
         scope: 'organization',
         mode: 'everyone',
         userId: null,
-        organizationId: ORG_ID,
+        organizationId: ORG_ID_WIRE,
       })
     })
 
@@ -398,8 +417,8 @@ describe('app installations', () => {
       expect(res.body.installation).toMatchObject({
         scope: 'organization',
         mode: 'self',
-        userId: OWNER.id,
-        organizationId: ORG_ID,
+        userId: toWireId('user', OWNER.id),
+        organizationId: ORG_ID_WIRE,
       })
     })
 
@@ -432,15 +451,14 @@ describe('app installations', () => {
       expect(res.body.code).toBe('REQUIRES_ORG_ADMIN')
     })
 
-    it('lets a plain member install for themselves', async () => {
+    it('requires an org admin for an organization-scoped app', async () => {
       currentUser = MEMBER
       const res = await request(app)
         .post(`/api/apps/${ORG_APP_ID}/install`)
         .send({ scope: 'organization', organizationId: ORG_ID_WIRE })
 
-      expect(res.status).toBe(201)
-      expect(res.body.installation.mode).toBe('self')
-      expect(res.body.installation.userId).toBe(MEMBER.id)
+      expect(res.status).toBe(403)
+      expect(res.body.code).toBe('REQUIRES_ORG_ADMIN')
     })
 
     it('404s on an organization the caller does not belong to', async () => {
@@ -536,8 +554,8 @@ describe('app installations', () => {
 
       expect(res.status).toBe(200)
       const appIds = res.body.map((r: any) => r.appId)
-      expect(appIds).toContain(ORG_APP_ID)
-      expect(appIds).not.toContain(BOTH_APP_ID)
+      expect(appIds).toContain(toWireId('app', ORG_APP_ID))
+      expect(appIds).not.toContain(toWireId('app', BOTH_APP_ID))
     })
 
     it("does not leak another org's installs when the caller is not a member", async () => {
@@ -561,6 +579,40 @@ describe('app installations', () => {
 
   // --- uninstall ------------------------------------------------------------
   describe('DELETE /:id/install/:installationId', () => {
+    it('refuses to uninstall a core app from personal (personal_removable=false)', async () => {
+      const coreId = uuidv4()
+      await insertApp(
+        coreId,
+        `Core App ${suffix}`,
+        'both',
+        ORG_ID,
+        'public',
+        {},
+        { personal_removable: false, system_app: true }
+      )
+      try {
+        const install = await request(app)
+          .post(`/api/apps/${coreId}/install`)
+          .send({ scope: 'personal' })
+        expect(install.status).toBe(201)
+        const installationId = install.body.installation.id
+
+        const del = await request(app).delete(
+          `/api/apps/${coreId}/install/${installationId}`
+        )
+        expect(del.status).toBe(403)
+        expect(del.body.code).toBe('APP_NOT_REMOVABLE')
+
+        const row = await db('app_installations')
+          .where('id', installationId)
+          .first()
+        expect(row.status).toBe('active') // still installed
+      } finally {
+        await db('app_installations').where('app_id', coreId).del()
+        await db('apps').where('id', coreId).del()
+      }
+    })
+
     it('soft-revokes a personal install and allows reinstall afterwards', async () => {
       const install = await request(app)
         .post(`/api/apps/${BOTH_APP_ID}/install`)

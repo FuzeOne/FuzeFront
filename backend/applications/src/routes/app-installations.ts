@@ -37,14 +37,21 @@ import express from 'express'
 import rateLimit from 'express-rate-limit'
 import { db } from '../config/database'
 import { authenticateToken } from '../middleware/auth'
-import { assertRefExists, parseId, toUuid } from '@izzywdev/fuzefront-identity'
-import { isRefEnforceEnabled } from '../app-registry/flags'
+import {
+  assertRefExists,
+  parseId,
+  toUuid,
+  IdentityError,
+  RefIndexError,
+} from '@izzywdev/fuzefront-identity'
+import { isRefEnforceEnabled, isPrivateOwnerOnlyEnabled } from '../app-registry/flags'
+import { getOwnedOrgIds } from '../app-registry/caller'
+import { isRootOrgPlatformAdmin } from '../app-registry/platform-admin'
 import { KnexRefIndexRepository } from '../repositories/ref-index.repository'
-import { isPrefixedIdsEnabled } from '../identity/flags'
 import { prefixDtoIds } from '../identity/serializer'
 import {
   organizationInstallModeAllows,
-  resolveOrganizationInstallMode,
+  type DeclaredInstallMode,
 } from '../app-registry/installation-policy'
 
 // Module-level singleton — KnexRefIndexRepository is stateless (wraps db).
@@ -108,8 +115,13 @@ interface AppRow {
   id: string
   name: string
   organization_id: string | null
+  created_by_user_id?: string | null
   visibility: 'private' | 'organization' | 'public' | 'marketplace'
   scope_level: AppScopeLevel
+  org_install_mode?: 'self' | 'everyone' | 'both' | null
+  personal_removable?: boolean | null
+  org_removable?: boolean | null
+  system_app?: boolean | null
   install_count: number | null
   manifest?: unknown
 }
@@ -171,10 +183,23 @@ async function getMembershipRole(
  * read applies (org member, or public/marketplace). Returns undefined when the
  * app does not exist OR is not visible; callers must answer 404 for both so the
  * two are indistinguishable from outside.
+ *
+ * FFRNT-377 / S2 scope boundary (deliberate): this gate stays MEMBERSHIP-scoped
+ * (raw getMemberOrgIds), NOT the widened effective-access set the app-registry
+ * reads use. S2 widens the app-REGISTRY read surface (which app exists / is
+ * visible in GET /apps, canRead, list) so an org owner with no membership row
+ * can SEE their org's apps. It does NOT widen the INSTALL subsystem: POST
+ * /:id/install at `scope:'personal'` has loadVisibleApp as its ONLY authz gate,
+ * so widening it here would let a non-member owner install into their launcher —
+ * a WRITE the flag doc promises is unchanged. Install/uninstall therefore remain
+ * membership-gated. The "owner sees the app but the install dialog is gated" UX
+ * is a FRONTEND concern (hide/disable install for non-members), not a reason to
+ * widen a write path. (gate-code-review, #1773.)
  */
 async function loadVisibleApp(
   appId: string,
-  memberOrgIds: string[]
+  memberOrgIds: string[],
+  privateCtx?: PrivateOwnerCtx | null
 ): Promise<AppRow | undefined> {
   const app = (await db('apps').where('id', appId).first()) as
     AppRow | undefined
@@ -184,9 +209,56 @@ async function loadVisibleApp(
     return app
   }
   if (app.organization_id && memberOrgIds.includes(app.organization_id)) {
+    // FFRNT-379 / S4 — with private-owner-only ON, `private` narrows from
+    // "every owning-org member" to creator / org owner / platform admin. This
+    // ONLY narrows (membership is still required first), so it never widens the
+    // install write path. privateCtx is null/undefined when the flag is OFF
+    // (byte-identical pre-S4) or the caller does not apply the narrowing.
+    if (app.visibility === 'private' && privateCtx) {
+      if (!passesPrivateOwnerRule(app, privateCtx)) return undefined
+    }
     return app
   }
   return undefined
+}
+
+interface PrivateOwnerCtx {
+  userId: string
+  ownedOrgIds: string[]
+  isPlatformAdmin: boolean
+}
+
+/**
+ * FFRNT-379 / S4 — the private-owner-only predicate for a `private` app the
+ * caller is already an org member of: creator, owning-org owner, or platform
+ * admin. Fail closed on a missing org/creator.
+ */
+function passesPrivateOwnerRule(
+  app: {
+    created_by_user_id?: string | null
+    organization_id?: string | null
+  },
+  ctx: PrivateOwnerCtx
+): boolean {
+  const isCreator =
+    !!app.created_by_user_id && app.created_by_user_id === ctx.userId
+  const ownsOrg =
+    !!app.organization_id && ctx.ownedOrgIds.includes(app.organization_id)
+  return isCreator || ownsOrg || ctx.isPlatformAdmin
+}
+
+/**
+ * FFRNT-379 / S4 — the context loadVisibleApp needs to apply private-owner-only,
+ * or null when the flag is OFF. Fail closed: if resolving the context throws,
+ * the route's try/catch returns 500 (never falls back to the wider rule).
+ */
+async function resolvePrivateCtx(userId: string): Promise<PrivateOwnerCtx | null> {
+  if (!(await isPrivateOwnerOnlyEnabled({ userId }))) return null
+  return {
+    userId,
+    ownedOrgIds: await getOwnedOrgIds(userId),
+    isPlatformAdmin: await isRootOrgPlatformAdmin(userId),
+  }
 }
 
 /**
@@ -275,17 +347,35 @@ router.get(
           'apps.url as app_url',
           'apps.icon_url as app_icon_url',
           'apps.is_active as app_is_active',
-          'apps.scope_level as app_scope_level'
+          'apps.scope_level as app_scope_level',
+          'apps.visibility as app_visibility',
+          'apps.created_by_user_id as app_created_by_user_id',
+          'apps.organization_id as app_organization_id'
         )
         .orderBy('apps.name')) as any[]
 
-      const flagCtx = { orgId: req.user?.organizationId, userId: req.user?.id }
-      const prefixed = await isPrefixedIdsEnabled(flagCtx)
+      // FFRNT-379 / S4 — flag ON: omit `private` apps the caller may not read
+      // (non-creator / non-owner / non-platform-admin). null ctx (flag OFF) =>
+      // unchanged. A lookup error throws to the 500 handler (fail closed).
+      const privateCtx = await resolvePrivateCtx(userId)
+      const visibleRows = privateCtx
+        ? rows.filter(
+            row =>
+              row.app_visibility !== 'private' ||
+              passesPrivateOwnerRule(
+                {
+                  created_by_user_id: row.app_created_by_user_id,
+                  organization_id: row.app_organization_id,
+                },
+                privateCtx
+              )
+          )
+        : rows
+
       res.json(
-        rows.map(row => {
+        visibleRows.map(row => {
           const installation = prefixDtoIds(
             toInstallation(row as InstallationRow),
-            prefixed,
             {
               appId: 'app',
               userId: 'user',
@@ -302,7 +392,6 @@ router.get(
               isActive: row.app_is_active,
               scopeLevel: row.app_scope_level ?? 'both',
             },
-            prefixed,
             { id: 'app' }
           )
           return { ...installation, app }
@@ -328,7 +417,11 @@ router.get(
     try {
       const userId = req.user.id
       const memberOrgIds = await getMemberOrgIds(userId)
-      const app = await loadVisibleApp(req.params.id, memberOrgIds)
+      const app = await loadVisibleApp(
+        req.params.id,
+        memberOrgIds,
+        await resolvePrivateCtx(userId)
+      )
       if (!app) {
         return res
           .status(404)
@@ -351,33 +444,32 @@ router.get(
         })
         .orderBy('created_at')) as InstallationRow[]
 
-      const flagCtx = { orgId: req.user?.organizationId, userId: req.user?.id }
-      const prefixed = await isPrefixedIdsEnabled(flagCtx)
-      const outerDto = prefixDtoIds({ appId: app.id }, prefixed, {
+      const outerDto = prefixDtoIds({ appId: app.id }, {
         appId: 'app',
       })
-      let manifest: Record<string, any> = {}
-      try {
-        manifest =
-          typeof app.manifest === 'string'
-            ? JSON.parse(app.manifest)
-            : ((app.manifest as Record<string, any>) ?? {})
-      } catch {
-        manifest = {}
-      }
-      const isOrgLevelOnly = Boolean(
-        manifest.orgLevelOnly || manifest.installMode === 'everyone'
-      )
-      const organizationInstallMode = resolveOrganizationInstallMode(manifest)
+      // Operator-governed placement, read from the DB columns (the admin UI
+      // owns these), so the install dialog shows only the choices an app allows.
+      const scopeLevel = app.scope_level ?? 'both'
+      const organizationInstallMode =
+        (app.org_install_mode as DeclaredInstallMode) ?? 'both'
+      // orgLevelOnly means "no personal install at all" — that is scope, NOT org
+      // mode. A both-scope app with org everyone still installs personally, so it
+      // is NOT orgLevelOnly. The whole-org constraint rides organizationInstallMode.
+      // installMode stays the legacy signal: 'everyone' only for a true org-only
+      // app, else 'both', so personal-capable apps aren't hidden by consumers that
+      // read installMode==='everyone'.
+      const orgLevelOnly = scopeLevel === 'organization'
       res.json({
         appId: outerDto.appId,
-        scopeLevel: app.scope_level ?? 'both',
-        orgLevelOnly: isOrgLevelOnly,
-        installMode:
-          manifest.installMode ?? (isOrgLevelOnly ? 'everyone' : 'both'),
+        scopeLevel,
+        orgLevelOnly,
+        installMode: orgLevelOnly ? organizationInstallMode : 'both',
         organizationInstallMode,
+        personalRemovable: app.personal_removable !== false,
+        orgRemovable: app.org_removable !== false,
+        systemApp: Boolean(app.system_app),
         installations: rows.map(row =>
-          prefixDtoIds(toInstallation(row), prefixed, {
+          prefixDtoIds(toInstallation(row), {
             appId: 'app',
             userId: 'user',
             organizationId: 'organization',
@@ -412,10 +504,12 @@ router.post(
   async (req: any, res) => {
     try {
       const userId = req.user.id
-      const flagCtx = { orgId: req.user?.organizationId, userId: req.user?.id }
-      const prefixed = await isPrefixedIdsEnabled(flagCtx)
       const memberOrgIds = await getMemberOrgIds(userId)
-      const app = await loadVisibleApp(req.params.id, memberOrgIds)
+      const app = await loadVisibleApp(
+        req.params.id,
+        memberOrgIds,
+        await resolvePrivateCtx(userId)
+      )
       if (!app) {
         return res
           .status(404)
@@ -423,19 +517,13 @@ router.post(
       }
 
       const scopeLevel: AppScopeLevel = app.scope_level ?? 'both'
-      let manifest: Record<string, any> = {}
-      try {
-        manifest =
-          typeof app.manifest === 'string'
-            ? JSON.parse(app.manifest)
-            : ((app.manifest as Record<string, any>) ?? {})
-      } catch {
-        manifest = {}
-      }
-      const isOrgLevelOnly = Boolean(
-        manifest.orgLevelOnly || manifest.installMode === 'everyone'
-      )
-      const organizationInstallMode = resolveOrganizationInstallMode(manifest)
+      // Operator-governed org install mode is DB-authoritative (apps
+      // .org_install_mode), not read from the manifest: an organization-scoped
+      // app is seeded to 'everyone' (org-level-only) and the operator can change
+      // it via the admin UI. Whether an app may be installed personally at all
+      // is governed by scope_level (scopeIsAllowed), independent of this.
+      const organizationInstallMode: DeclaredInstallMode =
+        (app.org_install_mode as DeclaredInstallMode) ?? 'both'
       const body = req.body ?? {}
 
       // --- resolve scope ----------------------------------------------------
@@ -457,13 +545,6 @@ router.post(
           })
         }
         scope = body.scope
-      }
-
-      if (isOrgLevelOnly && scope === 'personal') {
-        return res.status(422).json({
-          error: 'This app can only be installed in an organization context.',
-          code: 'ORG_LEVEL_ONLY',
-        })
       }
 
       if (!scopeIsAllowed(scopeLevel, scope)) {
@@ -488,13 +569,6 @@ router.post(
           })
         }
         mode = body.mode
-      }
-      if (isOrgLevelOnly && mode === 'self') {
-        return res.status(422).json({
-          error:
-            'This app can only be installed for the entire organization, not for individual users.',
-          code: 'ORG_LEVEL_ONLY',
-        })
       }
       if (
         scope === 'organization' &&
@@ -537,12 +611,31 @@ router.post(
           await assertRefExists(getRefStore(), 'organization', organizationId, {
             mode: refMode,
           })
-        } catch {
-          return res.status(422).json({
-            error: 'unprocessable_entity',
-            message: 'Organization not found',
-            code: 'ORG_REF_MISSING',
-          })
+        } catch (err) {
+          // Discriminate — a blanket catch here flattened three different
+          // failures into one misleading 422:
+          //  - IdentityError (L0): the id is the wrong SHAPE (e.g. a bare UUID
+          //    while prefixed-only). That is a bad request, 400 — NOT a missing
+          //    org. (Guarded against by the dual-accept window in index.ts, but
+          //    reported honestly if one still slips through.)
+          //  - RefIndexError (L1, enforce mode only): the org is genuinely
+          //    unknown to the projection → 422 ORG_REF_MISSING.
+          //  - anything else (e.g. a DB error from the ref-index repo) must
+          //    surface as a 500, not a fake "Organization not found".
+          if (err instanceof IdentityError) {
+            return res.status(400).json({
+              error: 'invalid organizationId',
+              code: err.code,
+            })
+          }
+          if (err instanceof RefIndexError) {
+            return res.status(422).json({
+              error: 'unprocessable_entity',
+              message: 'Organization not found',
+              code: 'ORG_REF_MISSING',
+            })
+          }
+          throw err
         }
         // Normalize TypeID → bare UUID for all DB operations below.
         organizationId = toUuid(parseId('organization', organizationId))
@@ -587,7 +680,7 @@ router.post(
 
       if (existing) {
         return res.status(200).json({
-          installation: prefixDtoIds(toInstallation(existing), prefixed, {
+          installation: prefixDtoIds(toInstallation(existing), {
             appId: 'app',
             userId: 'user',
             organizationId: 'organization',
@@ -620,7 +713,7 @@ router.post(
       await syncInstallCount(app.id)
 
       res.status(201).json({
-        installation: prefixDtoIds(toInstallation(inserted), prefixed, {
+        installation: prefixDtoIds(toInstallation(inserted), {
           appId: 'app',
           userId: 'user',
           organizationId: 'organization',
@@ -678,6 +771,20 @@ router.delete(
       }
 
       if (installation.install_mode === 'everyone') {
+        // FFRNT-379 / S4 — removing an org-wide install of a `private` app
+        // affects every member, so under the flag the caller must also pass the
+        // private-owner rule (creator / org owner / platform admin). Personal
+        // and org-self removals below stay on the existing rule so a user can
+        // always clean up their own launcher. Non-disclosing 404.
+        if (app.visibility === 'private') {
+          const privateCtx = await resolvePrivateCtx(userId)
+          if (privateCtx && !passesPrivateOwnerRule(app, privateCtx)) {
+            return res.status(404).json({
+              error: 'Installation not found',
+              code: 'INSTALLATION_NOT_FOUND',
+            })
+          }
+        }
         const role = installation.organization_id
           ? await getMembershipRole(userId, installation.organization_id)
           : null
@@ -699,6 +806,24 @@ router.delete(
         return res.status(404).json({
           error: 'Installation not found',
           code: 'INSTALLATION_NOT_FOUND',
+        })
+      }
+
+      // Core / system apps cannot be uninstalled from the scope the operator
+      // locked (apps.personal_removable / apps.org_removable). This holds for
+      // everyone, including org owners — it is a platform policy, not a
+      // permission. e.g. FuzeAgent is a core product on a personal account.
+      // Checked AFTER the ownership/membership authz above so a locked app never
+      // becomes an existence oracle for installations the caller can't see.
+      const removable =
+        installation.scope === 'personal'
+          ? app.personal_removable !== false
+          : app.org_removable !== false
+      if (!removable) {
+        return res.status(403).json({
+          error:
+            'This is a core app and cannot be uninstalled from this account.',
+          code: 'APP_NOT_REMOVABLE',
         })
       }
 

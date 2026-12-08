@@ -66,8 +66,10 @@ If that compounding effect can be demonstrated in production, the platform becom
 
 ## Public entry points
 
-- [FuzeFront](https://github.com/izzywdev/FuzeFront) — application/runtime layer
-- [FuzeInfra](https://github.com/izzywdev/FuzeInfra) — shared infrastructure platform
-- [FuzeAgent](https://github.com/izzywdev/FuzeAgent) — AI team orchestration
+- [FuzeFront](https://github.com/FuzeOne/FuzeFront) — application/runtime layer
+- [FuzeInfra](https://github.com/FuzeOne/FuzeInfra) — shared infrastructure platform
+- [FuzeAgent](https://github.com/FuzeOne/FuzeAgent) — AI team orchestration
 
 Some additional factory components are currently private or experimental and are described publicly only at the architectural level.
+
+See [`docs/NON_GOALS.md`](NON_GOALS.md) for what FuzeFront is deliberately **not** trying to be, and how its responsibilities are bounded against FuzeInfra, FuzeSDLC, FuzeAgent, and the products it hosts.

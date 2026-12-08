@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * design-frames-client.mjs — installed copy of izzywdev/FuzeX's design-frames-service
+ * design-frames-client.mjs — installed copy of FuzeOne/FuzeX's design-frames-service
  * client package (canonical source: services/design-frames-service/client/ in that
  * repo). See the `design-frames-lifecycle` skill (.claude/skills/design-frames-lifecycle/)
  * for the procedure this supports.

@@ -2,7 +2,6 @@ import express from 'express'
 import { v4 as uuidv4 } from 'uuid'
 import { mintId, toUuid, fromUuid } from '@izzywdev/fuzefront-identity'
 import crypto from 'crypto'
-import { isPrefixedIdsEnabled } from '../identity/flags'
 import { prefixDtoIds } from '../identity/serializer'
 import { authenticateToken, requireRole } from '../middleware/auth'
 import {
@@ -18,7 +17,7 @@ import { Organization, OrganizationMembership } from '../types/shared'
 import { reconcileOrganizationProvisioning } from '../services/organizationProvisioning'
 import { defaultEventPublisher } from '../services/eventPublisher'
 import { assignOrganizationRole } from '../utils/permit/role-assignment'
-import { permitSchema } from '../permit/schema'
+import { permitSchema, MEMBERSHIP_ROLE_RANK } from '../permit/schema'
 import { EMPLOYEE_ROLE_CATALOG_ENTRY, resolveEmployeeStatus } from '../services/employeeRole'
 import { isEmployeeConsoleEnabled } from '../utils/employeeFlag'
 import { isMemberDirectoryEnabled } from '../utils/memberDirectoryFlag'
@@ -84,7 +83,28 @@ function validateOrganizationInput(data: any) {
   return errors
 }
 
+// Organization types a client may NOT request on create. `platform` is the
+// operator-owned root org marker; it is seeded by migration only.
+const RESERVED_ORGANIZATION_TYPES = ['platform']
+
+function isReservedOrganizationType(type: unknown): boolean {
+  return (
+    typeof type === 'string' &&
+    RESERVED_ORGANIZATION_TYPES.includes(type.trim().toLowerCase())
+  )
+}
+
 function sanitizeInput(data: any) {
+  const metadata =
+    data.metadata && typeof data.metadata === 'object' ? { ...data.metadata } : {}
+  // `metadata.personal` is a SERVER-OWNED marker: `ensurePersonalOrg` stamps it
+  // on the per-user personal org, and the host treats any org carrying it as the
+  // Personal workspace — hidden from the switcher and resolved to the null
+  // context (frontend isPersonalWorkspaceOrg). A client must never set it, or it
+  // could make an ordinary organization permanently invisible in every member's
+  // switcher. Strip it on every create/update; only the provisioning path writes
+  // it. (`type: 'platform'` is reserved separately, in isReservedOrganizationType.)
+  delete (metadata as Record<string, unknown>).personal
   return {
     name: data.name?.trim(),
     slug: data.slug?.trim().toLowerCase(),
@@ -92,8 +112,7 @@ function sanitizeInput(data: any) {
     parent_id: data.parent_id?.trim() || null,
     settings:
       data.settings && typeof data.settings === 'object' ? data.settings : {},
-    metadata:
-      data.metadata && typeof data.metadata === 'object' ? data.metadata : {},
+    metadata,
   }
 }
 
@@ -115,6 +134,17 @@ async function requireOrgAdminOrOwner(userId: string, orgId: string): Promise<bo
 // POST /api/organizations - Create a new organization
 router.post('/', authenticateToken, async (req: any, res) => {
   try {
+    // `type: 'platform'` is a trust marker downstream (org projection
+    // `org_type`) and must only ever be minted by a migration/operator path
+    // (see the root platform organization seed migration) — never by an
+    // authenticated caller over HTTP. Reject BEFORE any lookup/insert/event so
+    // nothing is persisted and no identity.org.created is emitted.
+    if (isReservedOrganizationType(req.body?.type)) {
+      return res.status(403).json({
+        error: 'Organization type "platform" is reserved and cannot be set via this endpoint',
+      })
+    }
+
     const input = sanitizeInput(req.body)
     const validationErrors = validateOrganizationInput(input)
 
@@ -253,9 +283,7 @@ router.post('/', authenticateToken, async (req: any, res) => {
       )
     }
 
-    const flagCtx = { orgId: organizationId, userId: req.user?.id }
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
-    res.status(201).json(prefixDtoIds(organization as any, prefixed, { id: 'organization', owner_id: 'user', parent_id: 'organization' }))
+    res.status(201).json(prefixDtoIds(organization as any, { id: 'organization', owner_id: 'user', parent_id: 'organization' }))
   } catch (error: any) {
     console.error('Error creating organization:', error)
 
@@ -338,34 +366,52 @@ router.get('/', authenticateToken, async (req: any, res) => {
     const sortField = validSortFields.includes(sort) ? sort : 'name'
     const sortOrder = ['asc', 'desc'].includes(order) ? order : 'asc'
 
-    // Build query. Also project the caller's own membership role (via the
-    // left-join below) as `user_role` so the UI can show "your role" and
-    // distinguish a real member from someone merely seeing a platform org.
+    // Build query. Also project the caller's own membership role as
+    // `user_role` so the UI can show "your role" and distinguish a real member
+    // from someone merely seeing a platform org.
+    //
+    // FFRNT-378: a user may hold MORE THAN ONE active membership row for the
+    // same org (e.g. viewer + owner). A LEFT JOIN on organization_memberships
+    // fanned that out to one result row per membership, so the org appeared
+    // TWICE in the switcher (each row carrying a different user_role). Instead,
+    // keep the query one-row-per-org and derive `user_role` from a correlated
+    // subquery that returns the single HIGHEST-ranked active role
+    // (MEMBERSHIP_ROLE_RANK: owner > admin > member > viewer > developer), and
+    // gate visibility with EXISTS. Count, sort and pagination below then
+    // operate on orgs, not on membership rows, so none of them double-count.
+    const rankCase =
+      'CASE om.role ' +
+      Object.entries(MEMBERSHIP_ROLE_RANK)
+        .map(([, n]) => `WHEN ? THEN ${n}`)
+        .join(' ') +
+      ' ELSE 0 END'
+    const rankRoles = Object.keys(MEMBERSHIP_ROLE_RANK)
     let query = db('organizations')
-      .select('organizations.*', 'organization_memberships.role as user_role')
-      .leftJoin('organization_memberships', function () {
-        this.on(
-          'organizations.id',
-          '=',
-          'organization_memberships.organization_id'
+      .select(
+        'organizations.*',
+        db.raw(
+          `(SELECT om.role FROM organization_memberships om
+              WHERE om.organization_id = organizations.id
+                AND om.user_id = ?
+                AND om.status = 'active'
+              ORDER BY ${rankCase} DESC
+              LIMIT 1) as user_role`,
+          [req.user.id, ...rankRoles]
         )
-          .andOn(
-            'organization_memberships.user_id',
-            '=',
-            db.raw('?', [req.user.id])
-          )
-          .andOn(
-            'organization_memberships.status',
-            '=',
-            db.raw('?', ['active'])
-          )
-      })
+      )
       .where(function () {
-        // User can see organizations they are members of, or public organizations
-        this.whereNotNull('organization_memberships.id').orWhere(
-          'organizations.type',
-          'platform'
-        )
+        // A user sees orgs they are an active member of, plus the single
+        // canonical platform root (every user has a baseline membership there,
+        // but new users may not yet — so keep it visible by id). Scoping to
+        // ROOT_ORG_ID, not type='platform', stops any other/legacy platform org
+        // leaking into every user's switcher as a phantom "Guest" tile.
+        this.whereExists(function () {
+          this.select(db.raw('1'))
+            .from('organization_memberships as om2')
+            .whereRaw('om2.organization_id = organizations.id')
+            .andWhere('om2.user_id', req.user.id)
+            .andWhere('om2.status', 'active')
+        }).orWhere('organizations.id', ROOT_ORG_ID)
       })
 
     // Apply filters
@@ -437,10 +483,8 @@ router.get('/', authenticateToken, async (req: any, res) => {
         (org.owner_id === req.user.id ? 'owner' : null),
     }))
 
-    const flagCtx = { userId: req.user?.id }
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
     const prefixedOrgs = transformedOrganizations.map(org =>
-      prefixDtoIds(org as any, prefixed, { id: 'organization', owner_id: 'user', parent_id: 'organization' })
+      prefixDtoIds(org as any, { id: 'organization', owner_id: 'user', parent_id: 'organization' })
     )
     res.json({
       organizations: prefixedOrgs,
@@ -492,10 +536,12 @@ router.get(
         })
         .where('organizations.id', id)
         .where(function () {
-          // User can see organizations they are members of, or public organizations
+          // Visible if the caller is an active member, or it is the canonical
+          // platform root. Scoped to ROOT_ORG_ID (not type='platform') so a
+          // legacy/phantom platform org is not readable by non-members.
           this.whereNotNull('organization_memberships.id').orWhere(
-            'organizations.type',
-            'platform'
+            'organizations.id',
+            ROOT_ORG_ID
           )
         })
         .first()
@@ -524,9 +570,7 @@ router.get(
           (organization.owner_id === req.user.id ? 'owner' : null),
       }
 
-      const flagCtx = { orgId: id, userId: req.user?.id }
-      const prefixed = await isPrefixedIdsEnabled(flagCtx)
-      res.json(prefixDtoIds(result as any, prefixed, { id: 'organization', owner_id: 'user', parent_id: 'organization' }))
+      res.json(prefixDtoIds(result as any, { id: 'organization', owner_id: 'user', parent_id: 'organization' }))
     } catch (error: any) {
       console.error('Error fetching organization:', error)
       res.status(500).json({ error: 'Failed to fetch organization' })
@@ -581,6 +625,17 @@ router.put(
         }
       }
 
+      // Preserve the SERVER-OWNED `metadata.personal` marker. sanitizeInput
+      // already stripped any client-supplied value; this UPDATE replaces the
+      // whole metadata column, so without re-applying the stored value an edit
+      // would silently un-mark a personal workspace — the duplicate "Personal"
+      // row reappears and 015/017's personal-org repair loses the signal it keys
+      // on. Reserved key only; all other metadata is the client's.
+      const currentOrg = await db('organizations').where('id', id).first()
+      if (currentOrg && parseJsonb(currentOrg.metadata)?.personal === true) {
+        input.metadata = { ...input.metadata, personal: true }
+      }
+
       // Update organization + emit identity.org.updated in one transaction so
       // the event commits atomically with the change (see enqueueEvent).
       let updatedOrganization: any
@@ -627,9 +682,7 @@ router.put(
         updated_at: updatedOrganization.updated_at,
       }
 
-      const flagCtx = { orgId: id, userId: req.user?.id }
-      const prefixed = await isPrefixedIdsEnabled(flagCtx)
-      res.json(prefixDtoIds(result as any, prefixed, { id: 'organization', owner_id: 'user', parent_id: 'organization' }))
+      res.json(prefixDtoIds(result as any, { id: 'organization', owner_id: 'user', parent_id: 'organization' }))
     } catch (error: any) {
       console.error('Error updating organization:', error)
 
@@ -644,10 +697,36 @@ router.put(
   }
 )
 
+// The platform root organization is the anchor for every portal-scope check
+// and every user's baseline membership — it can never be deleted by anyone.
+// This guard runs BEFORE the permission middleware (and before the owner check,
+// transaction and outbox emit) so the answer is a consistent ROOT_ORG_PROTECTED
+// regardless of the caller's role. Guard by the well-known id AND by
+// type='platform' so any future platform/system org is covered too.
+async function protectRootOrganization(req: any, res: any, next: any) {
+  try {
+    const { id } = req.params
+    const targetOrg = await db('organizations').where('id', id).first()
+    if (!targetOrg) {
+      return res.status(404).json({ error: 'Organization not found' })
+    }
+    if (id === ROOT_ORG_ID || targetOrg.type === 'platform') {
+      return res.status(403).json({
+        error: 'The platform root organization cannot be deleted',
+        code: 'ROOT_ORG_PROTECTED',
+      })
+    }
+    next()
+  } catch (error) {
+    next(error)
+  }
+}
+
 // DELETE /api/organizations/:id - Deactivate organization
 router.delete(
   '/:id',
   authenticateToken,
+  protectRootOrganization,
   PermissionMiddleware.canDeleteOrganization,
   async (req: any, res) => {
     try {
@@ -730,10 +809,8 @@ router.get('/:id/invitations', authenticateToken, async (req: any, res) => {
       .whereIn('status', ['pending'])
       .orderBy('created_at', 'desc')
 
-    const flagCtx = { orgId: id, userId: req.user?.id }
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
     const prefixedInvitations = invitations.map((inv: any) =>
-      prefixDtoIds(inv, prefixed, { id: 'invitation', organization_id: 'organization', invited_by: 'user' })
+      prefixDtoIds(inv, { id: 'invitation', organization_id: 'organization', invited_by: 'user' })
     )
     res.json({ invitations: prefixedInvitations })
   } catch (error: any) {
@@ -817,11 +894,9 @@ router.post('/:id/invitations', authenticateToken, async (req: any, res) => {
       console.error('Failed to publish invite email event (non-fatal):', emailErr)
     }
 
-    const flagCtxInv = { orgId: id, userId: req.user?.id }
-    const prefixedInv = await isPrefixedIdsEnabled(flagCtxInv)
     const invitationDto = { id: invitationId, organizationId: id, email: normalizedEmail, role, expiresAt, status: 'pending' }
     res.status(201).json({
-      invitation: prefixDtoIds(invitationDto, prefixedInv, { id: 'invitation', organizationId: 'organization' }),
+      invitation: prefixDtoIds(invitationDto, { id: 'invitation', organizationId: 'organization' }),
     })
   } catch (error: any) {
     console.error('Error creating invitation:', error)
@@ -1070,6 +1145,10 @@ const ORG_ROLE_CATALOG: { key: string; name: string; assignable: boolean }[] = [
  *                       permissions:
  *                         type: array
  *                         items: { type: string }
+ *                 platformRoles:
+ *                   type: array
+ *                   description: Present only when fuzefront.identity.employee-console is ON
+ *                   items: { type: object }
  *                 resources:
  *                   type: array
  *                   items:
@@ -1124,6 +1203,18 @@ router.get('/:id/roles', authenticateToken, async (req: any, res) => {
         name: def.name,
       })),
     }))
+
+    // FF-EPIC-17-S8: additive, flag-gated platform-role entry (Employee). It
+    // lives in its own field — never merged into `roles`, which stays the
+    // org-assignable set — and is omitted entirely when the flag is OFF so the
+    // default response is unchanged.
+    if (await isEmployeeConsoleEnabled({ userId: req.user.id })) {
+      return res.json({
+        roles,
+        resources,
+        platformRoles: [EMPLOYEE_ROLE_CATALOG_ENTRY],
+      })
+    }
 
     res.json({ roles, resources })
   } catch (error: any) {
@@ -1272,11 +1363,9 @@ router.get('/:id/members', authenticateToken, async (req: any, res) => {
       invited_at: null,
     }))
 
-    const flagCtx = { orgId: id, userId: req.user?.id }
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
     const prefixedMembers = members.map((m: any) => ({
-      ...prefixDtoIds(m, prefixed, { id: 'membership' }),
-      user: prefixDtoIds(m.user, prefixed, { id: 'user' }),
+      ...prefixDtoIds(m, { id: 'membership' }),
+      user: prefixDtoIds(m.user, { id: 'user' }),
     }))
     res.json({ members: prefixedMembers, pagination: { page, pageSize, total } })
   } catch (error: any) {
@@ -1464,10 +1553,8 @@ router.get('/:id/directory', authenticateToken, async (req: any, res) => {
 
     const page = Math.floor(offset / limit) + 1
 
-    const flagCtxDir = { orgId: id, userId: req.user?.id }
-    const prefixedDir = await isPrefixedIdsEnabled(flagCtxDir)
     const prefixedItems = items.map((item: any) =>
-      prefixDtoIds(item, prefixedDir, { userId: 'user' })
+      prefixDtoIds(item, { userId: 'user' })
     )
     res.json({ items: prefixedItems, page, pageSize: limit, total })
   } catch (error: any) {
@@ -1552,11 +1639,9 @@ router.post('/:id/members', authenticateToken, async (req: any, res) => {
       console.error('Failed to publish invite email event (non-fatal):', emailErr)
     }
 
-    const flagCtxMem = { orgId: id, userId: req.user?.id }
-    const prefixedMem = await isPrefixedIdsEnabled(flagCtxMem)
     const legacyInvDto = { id: invitationId, organizationId: id, email: normalizedEmail, role, expiresAt, status: 'pending' }
     res.status(201).json({
-      invitation: prefixDtoIds(legacyInvDto, prefixedMem, { id: 'invitation', organizationId: 'organization' }),
+      invitation: prefixDtoIds(legacyInvDto, { id: 'invitation', organizationId: 'organization' }),
     })
   } catch (error: any) {
     console.error('Error creating member invitation:', error)
@@ -1631,9 +1716,7 @@ router.put('/:id/members/:memberId', authenticateToken, async (req: any, res) =>
       )
     }
 
-    const flagCtxRole = { orgId: id, userId: req.user?.id }
-    const prefixedRole = await isPrefixedIdsEnabled(flagCtxRole)
-    res.json(prefixDtoIds(updated, prefixedRole, { id: 'membership', user_id: 'user', organization_id: 'organization' }))
+    res.json(prefixDtoIds(updated, { id: 'membership', user_id: 'user', organization_id: 'organization' }))
   } catch (error: any) {
     console.error('Error updating member role:', error)
     res.status(500).json({ error: 'Failed to update member role' })
