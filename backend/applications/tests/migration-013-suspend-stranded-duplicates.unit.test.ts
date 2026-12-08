@@ -82,6 +82,15 @@ describe('013 suspend stranded duplicate app rows', () => {
     expect(updateCalls).toHaveLength(2)
   })
 
+  it('also clears legacy is_active, or GET /api/apps still lists the orphan (FuzeService twice)', async () => {
+    const { knex, table } = makeFakeKnex(liveShape())
+
+    await up(knex)
+
+    expect((bySlug(table, 'fuzeservice') as any).is_active).toBe(false)
+    expect((bySlug(table, 'fuzesales') as any).is_active).toBe(false)
+  })
+
   it('never touches the canonical rows', async () => {
     const { knex, table } = makeFakeKnex(liveShape())
 
@@ -97,7 +106,7 @@ describe('013 suspend stranded duplicate app rows', () => {
     await up(knex)
 
     for (const call of updateCalls) {
-      expect(Object.keys(call.patch).sort()).toEqual(['status', 'updated_at'])
+      expect(Object.keys(call.patch).sort()).toEqual(['is_active', 'status', 'updated_at'])
     }
   })
 
