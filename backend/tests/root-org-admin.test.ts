@@ -18,8 +18,11 @@ import { ROOT_ORG_ID } from '../src/migrations/015_seed_root_platform_organizati
 
 const PLATFORM_REGISTRAR_ID = '00000000-0000-0000-0000-000000000001'
 
-beforeAll(() => {
+beforeAll(async () => {
   initializeDatabaseConnection()
+  // email_verified is owned by the security service's migration 012; a
+  // backend-only test DB lacks it. Idempotent, same definition as 012.
+  await db.raw('ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false')
 })
 
 function recorder() {
@@ -33,10 +36,11 @@ function recorder() {
   }
 }
 
-async function createUser(roles: string[]): Promise<string> {
+async function createUser(roles: string[], verified = true): Promise<string> {
   const id = uuidv4()
   await db('users').insert({
     id,
+    email_verified: verified,
     email: `roa-${id.slice(0, 8)}@test.local`,
     first_name: 'Root',
     last_name: 'Admin',
@@ -261,6 +265,23 @@ describe('configured root admins (PLATFORM_ROOT_ADMIN_EMAILS)', () => {
     expect(await rootMembership(id)).toMatchObject({ role: 'owner', status: 'active' })
     const root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
     expect(root.owner_id).toBe(id)
+  })
+
+  it('SECURITY: an UNVERIFIED account with a listed (or owner) e-mail gets no admin, membership or ownership', async () => {
+    const id = await createUser(['user'], false)
+    const email = await emailOf(id)
+
+    const ids = await promoteConfiguredRootAdmins(db, [email], email)
+
+    expect(ids).toEqual([])
+    expect(await userRoles(id)).toEqual(['user'])
+    expect(await rootMembership(id)).toBeUndefined()
+    const root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
+    expect(root.owner_id).toBe(PLATFORM_REGISTRAR_ID)
+
+    // Once verified, the same row is promoted.
+    await db('users').where({ id }).update({ email_verified: true })
+    expect(await promoteConfiguredRootAdmins(db, [email], email)).toEqual([id])
   })
 
   it('upgrades an existing root `member` membership to owner and is idempotent', async () => {

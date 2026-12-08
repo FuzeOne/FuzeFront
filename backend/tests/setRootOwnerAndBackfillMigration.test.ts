@@ -21,19 +21,23 @@ import * as migration029 from '../src/migrations/029_set_root_owner_and_backfill
 
 class IntentionalTestRollback extends Error {}
 
-beforeAll(() => {
+beforeAll(async () => {
   initializeDatabaseConnection()
+  // email_verified is owned by the security service's migration 012; a
+  // backend-only test DB lacks it. Idempotent, same definition as 012.
+  await db.raw('ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false')
 })
 
 afterEach(() => {
   delete process.env.ROOT_OWNER_EMAIL
 })
 
-async function insertUser(trx: Knex, email: string): Promise<string> {
+async function insertUser(trx: Knex, email: string, verified = true): Promise<string> {
   const id = uuidv4()
   await trx('users').insert({
     id,
     email,
+    email_verified: verified,
     first_name: 'RootOwner',
     last_name: 'Test',
     roles: JSON.stringify(['user']),
@@ -53,6 +57,21 @@ async function inRollback(body: (trx: Knex) => Promise<void>): Promise<void> {
 }
 
 describe('migration 029 — set root owner + backfill root memberships (FF-EPIC-17, #750, monolith)', () => {
+  it('SECURITY: does not adopt an UNVERIFIED user with the configured owner e-mail', async () => {
+    const ownerEmail = `root-owner-${uuidv4().slice(0, 8)}@test.local`
+    process.env.ROOT_OWNER_EMAIL = ownerEmail
+    await inRollback(async trx => {
+      const before = await trx('organizations').where({ id: ROOT_ORG_ID }).first()
+      const squatterId = await insertUser(trx, ownerEmail, false)
+      await migration029.up(trx)
+      const after = await trx('organizations').where({ id: ROOT_ORG_ID }).first()
+      expect(after.owner_id).toBe(before.owner_id)
+      expect(after.owner_id).not.toBe(squatterId)
+      const m = await trx('organization_memberships').where({ user_id: squatterId, organization_id: ROOT_ORG_ID }).first()
+      expect(m?.role).not.toBe('owner')
+    })
+  })
+
   it('sets owner_id + owner membership on root, and backfills members for everyone else', async () => {
     const ownerEmail = `root-owner-${uuidv4().slice(0, 8)}@test.local`
     process.env.ROOT_OWNER_EMAIL = ownerEmail

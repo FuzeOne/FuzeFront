@@ -62,9 +62,14 @@ interface UserRow {
  */
 async function resolveOwner(knex: Knex): Promise<UserRow | undefined> {
   const email = process.env.ROOT_OWNER_EMAIL || DEFAULT_ROOT_OWNER_EMAIL
+  // Only a VERIFIED e-mail may be adopted as owner. `email_verified` is created
+  // by the security service's migration 012; when it does not exist yet nobody
+  // can be verified, so fail closed (the boot bootstrap adopts the owner later).
+  if (!(await knex.schema.hasColumn('users', 'email_verified'))) return undefined
   return knex('users')
     .whereRaw('lower(email) = lower(?)', [email])
     .whereNot({ id: PLATFORM_REGISTRAR_ID })
+    .where({ email_verified: true })
     .first()
 }
 

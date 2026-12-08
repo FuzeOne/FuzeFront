@@ -89,11 +89,12 @@ describe('migration 020 — set root owner + backfill memberships (FF-EPIC-17, #
     delete process.env.ROOT_OWNER_EMAIL
   })
 
-  async function insertUser(trx: any, email: string): Promise<string> {
+  async function insertUser(trx: any, email: string, verified = true): Promise<string> {
     const id = uuidv4()
     await trx('users').insert({
       id,
       email,
+      email_verified: verified,
       first_name: 'RootOwner',
       last_name: 'Test',
       roles: JSON.stringify(['user']),
@@ -120,6 +121,22 @@ describe('migration 020 — set root owner + backfill memberships (FF-EPIC-17, #
     }
     return false
   }
+
+  it('SECURITY: does not adopt an UNVERIFIED user with the configured owner e-mail', async () => {
+    if (guard()) return
+    const ownerEmail = `root-owner-${uuidv4().slice(0, 8)}@test.local`
+    process.env.ROOT_OWNER_EMAIL = ownerEmail
+    await inRollback(async trx => {
+      const before = await trx('organizations').where({ id: ROOT_ORG_ID }).first()
+      const squatterId = await insertUser(trx, ownerEmail, false)
+      await migration020.up(trx)
+      const after = await trx('organizations').where({ id: ROOT_ORG_ID }).first()
+      expect(after.owner_id).toBe(before.owner_id)
+      expect(after.owner_id).not.toBe(squatterId)
+      const m = await trx('organization_memberships').where({ user_id: squatterId, organization_id: ROOT_ORG_ID }).first()
+      expect(m?.role).not.toBe('owner')
+    })
+  })
 
   it('sets owner_id + owner membership on root, and backfills members for everyone else', async () => {
     if (guard()) return

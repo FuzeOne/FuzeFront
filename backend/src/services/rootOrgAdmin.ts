@@ -61,6 +61,9 @@ const PLATFORM_REGISTRAR_ID = '00000000-0000-0000-0000-000000000001'
  * ensureRootOrgAdmins), an active `owner` membership on the root org, and — if
  * the registrar still owns it — `organizations.owner_id`.
  *
+ * Only accounts with `users.email_verified = true` are promoted; an unverified
+ * row carrying a configured address is ignored (fail closed).
+ *
  * TRUST ANCHOR — READ BEFORE ADDING AN EMAIL
  * ------------------------------------------
  * Promotion keys on the email of an existing `users` row. Self-signup does not
@@ -133,9 +136,17 @@ export async function promoteConfiguredRootAdmins(
   const rootOrg = await db('organizations').where({ id: ROOT_ORG_ID }).first()
   if (!rootOrg) return []
 
+  // Only VERIFIED e-mails may be promoted (owner adoption AND admin). The
+  // column is added by the security service's migration 012; if it is absent
+  // (backend-only environment) nothing can be verified, so fail closed.
+  if (!(await db.schema.hasColumn('users', 'email_verified'))) {
+    console.warn('[rootOrgAdmin] users.email_verified missing — not promoting any configured root admin')
+    return []
+  }
   const users = await db('users')
     .whereRaw('lower(email) = ANY(?)', [emails])
     .whereNot({ id: PLATFORM_REGISTRAR_ID })
+    .where({ email_verified: true })
   // Keep the configured order so "first listed" deterministically owns the org.
   users.sort(
     (a: any, b: any) =>

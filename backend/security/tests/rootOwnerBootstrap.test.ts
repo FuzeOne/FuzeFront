@@ -103,10 +103,10 @@ describe('root owner bootstrap (security-service)', () => {
     })
   }
 
-  async function insertUser(trx: any, email: string, roles = ['user']) {
+  async function insertUser(trx: any, email: string, roles = ['user'], verified = true) {
     const id = uuidv4()
     await trx('users').insert({
-      id, email, first_name: 'T', last_name: 'T', roles: JSON.stringify(roles),
+      id, email, first_name: 'T', last_name: 'T', roles: JSON.stringify(roles), email_verified: verified,
       created_at: new Date(), updated_at: new Date(),
     })
     return id
@@ -130,6 +130,28 @@ describe('root owner bootstrap (security-service)', () => {
       expect(m).toMatchObject({ role: 'owner', status: 'active' })
       const u = await trx('users').where({ id: ownerId }).first()
       expect(u.roles).toEqual(expect.arrayContaining(['user', 'admin']))
+    })
+  })
+
+  it('SECURITY: an UNVERIFIED user with the configured owner e-mail gets no ownership, membership or admin', async () => {
+    if (skip()) return
+    const email = `owner-${uuidv4().slice(0, 8)}@test.local`
+    process.env.ROOT_OWNER_EMAIL = email
+    await inRollback(async trx => {
+      await freshRoot(trx)
+      const squatterId = await insertUser(trx, email, ['user'], false)
+      expect((await svc.ensureRootOwner(trx)).ownerId).toBeNull()
+      await svc.ensureRootOwnerIfConfigured(trx, email)
+
+      const root = await trx('organizations').where({ id: ROOT_ORG_ID }).first()
+      expect(root.owner_id).toBe(REGISTRAR)
+      expect(await trx('organization_memberships').where({ user_id: squatterId, organization_id: ROOT_ORG_ID }).first()).toBeUndefined()
+      const u = await trx('users').where({ id: squatterId }).first()
+      expect(u.roles).not.toContain('admin')
+
+      // Once verified, the very same row is adopted.
+      await trx('users').where({ id: squatterId }).update({ email_verified: true })
+      expect((await svc.ensureRootOwner(trx)).ownerId).toBe(squatterId)
     })
   })
 

@@ -27,7 +27,8 @@ import { logger } from '../lib/logger'
  *
  * The registrar is NEVER made owner here and is never matched as the owner.
  *
- * TRUST ANCHOR: matching is by e-mail. Same caveat as
+ * TRUST ANCHOR: matching is by VERIFIED e-mail (`users.email_verified = true`;
+ * an unverified account with the configured address is never matched). Same caveat as
  * backend/src/services/rootOrgAdmin.ts — the configured e-mail must belong to
  * an account pre-created in Authentik (authentik/blueprints), otherwise whoever
  * registers it first becomes root.
@@ -76,9 +77,12 @@ export async function ensureRootOwner(
   const owner = await db('users')
     .whereRaw('lower(email) = lower(?)', [email])
     .whereNot({ id: PLATFORM_REGISTRAR_ID })
+    // Only a VERIFIED e-mail may claim root. An unverified self-signup that
+    // happens to use the configured address must never inherit ownership/admin.
+    .where({ email_verified: true })
     .first()
   if (!owner) {
-    logger.info('rootOwner: configured owner has no user row yet — will adopt on first sign-in')
+    logger.info('rootOwner: configured owner has no verified user row yet — will adopt on first sign-in')
     return { ownerId: null, changed: false }
   }
 
