@@ -147,7 +147,7 @@ for pair in "${PAIRS[@]}"; do
   interp="${pair##*$'\t'}"
 
   case "$image" in
-    ghcr.io/izzywdev/*)
+    ghcr.io/izzywdev/*|ghcr.io/fuzeone/*)
       echo "SKIP  $image ($interp) — first-party image, pulling it needs ghcr.io auth"
       continue
       ;;

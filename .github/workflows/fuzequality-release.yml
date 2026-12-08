@@ -47,8 +47,8 @@ jobs:
           target: service
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzequality-backend:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzequality-backend:latest
+            ghcr.io/fuzeone/fuzequality-backend:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzequality-backend:latest
           cache-from: type=gha,scope=fuzequality-backend
           cache-to: type=gha,mode=max,scope=fuzequality-backend
           secrets: |
@@ -62,8 +62,8 @@ jobs:
           target: web
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzequality-frontend:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzequality-frontend:latest
+            ghcr.io/fuzeone/fuzequality-frontend:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzequality-frontend:latest
           cache-from: type=gha,scope=fuzequality-frontend
           cache-to: type=gha,mode=max,scope=fuzequality-frontend
           secrets: |
@@ -98,8 +98,8 @@ jobs:
                   next
                 }
               }
-              /repository: ghcr\.io\/izzywdev\/fuzequality-backend\r?$/ { hot=1 }
-              /repository: ghcr\.io\/izzywdev\/fuzequality-frontend\r?$/ { hot=1 }
+              /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzequality-backend\r?$/ { sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/"); hot=1 }
+              /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzequality-frontend\r?$/ { sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/"); hot=1 }
               { print }
               END { print n+0 > "/tmp/fuzequality-bump-count" }
             ' "$FILE" > /tmp/fuzequality-values-prod.yaml

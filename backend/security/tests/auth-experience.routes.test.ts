@@ -96,7 +96,7 @@ describe('fuzefront.auth.experience flag wiring', () => {
   it('a flag-client outage fails safe to the OFF (legacy) behaviour', async () => {
     setIdentityFlagClient({ getBooleanValue: async () => { throw new Error('unleash down') } })
     const p = provider()
-    const res = await signup(makeApp(p), { email: 'a@b.co', password: 'pw', firstName: 'Old', lastName: 'Shape' })
+    const res = await signup(makeApp(p), { email: 'a@example.com', password: 'pw', firstName: 'Old', lastName: 'Shape' })
     expect(res.status).toBe(201)
   })
 })
@@ -108,24 +108,24 @@ describe('POST /signup — flag OFF (legacy behaviour, unchanged)', () => {
 
   it('honours legacy firstName/lastName by mapping them to the single `name`', async () => {
     const p = provider()
-    const res = await signup(makeApp(p), { email: 'a@b.co', password: 'pw', firstName: 'Ada', lastName: 'Lovelace', tenantName: 'T' })
+    const res = await signup(makeApp(p), { email: 'a@example.com', password: 'pw', firstName: 'Ada', lastName: 'Lovelace', tenantName: 'T' })
     expect(res.status).toBe(201)
     expect(p.signup).toHaveBeenCalledWith(
-      { email: 'a@b.co', password: 'pw', name: 'Ada Lovelace', tenantName: 'T' },
+      { email: 'a@example.com', password: 'pw', name: 'Ada Lovelace', tenantName: 'T' },
       expect.anything()
     )
   })
 
   it('accepts a single `name` too (new client against a dark backend)', async () => {
     const p = provider()
-    const res = await signup(makeApp(p), { email: 'a@b.co', password: 'pw', name: '  王小明 ' })
+    const res = await signup(makeApp(p), { email: 'a@example.com', password: 'pw', name: '  王小明 ' })
     expect(res.status).toBe(201)
     expect((p.signup as jest.Mock).mock.calls[0][0].name).toBe('王小明')
   })
 
   it('does NOT enforce the password policy (a weak password reaches the provider)', async () => {
     const p = provider()
-    const res = await signup(makeApp(p), { email: 'a@b.co', password: 'pw' })
+    const res = await signup(makeApp(p), { email: 'a@example.com', password: 'pw' })
     expect(res.status).toBe(201)
     expect(p.signup).toHaveBeenCalledTimes(1)
   })
@@ -134,13 +134,13 @@ describe('POST /signup — flag OFF (legacy behaviour, unchanged)', () => {
     process.env.TURNSTILE_SITE_KEY = SITE_KEY
     process.env.TURNSTILE_SECRET_KEY = SECRET_FAIL
     const fetchMock = stubSiteverify()
-    const res = await signup(makeApp(provider()), { email: 'a@b.co', password: 'pw' })
+    const res = await signup(makeApp(provider()), { email: 'a@example.com', password: 'pw' })
     expect(res.status).toBe(201)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('does not reject unknown fields', async () => {
-    const res = await signup(makeApp(provider()), { email: 'a@b.co', password: 'pw', somethingElse: 1 })
+    const res = await signup(makeApp(provider()), { email: 'a@example.com', password: 'pw', somethingElse: 1 })
     expect(res.status).toBe(201)
   })
 })
@@ -151,30 +151,30 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
   describe('name mapping', () => {
     it('passes the single `name` straight through to the provider', async () => {
       const p = provider()
-      const res = await signup(makeApp(p), { email: 'a@b.co', password: STRONG, name: 'Ada Lovelace' })
+      const res = await signup(makeApp(p), { email: 'a@example.com', password: STRONG, name: 'Ada Lovelace' })
       expect(res.status).toBe(201)
       expect(p.signup).toHaveBeenCalledWith(
-        expect.objectContaining({ email: 'a@b.co', password: STRONG, name: 'Ada Lovelace' }),
+        expect.objectContaining({ email: 'a@example.com', password: STRONG, name: 'Ada Lovelace' }),
         expect.anything()
       )
     })
 
     it.each([['王 小明'], ['Sukarno'], ['محمد علي']])('does not split or reorder %s', async (name) => {
       const p = provider()
-      await signup(makeApp(p), { email: 'a@b.co', password: STRONG, name })
+      await signup(makeApp(p), { email: 'a@example.com', password: STRONG, name })
       expect((p.signup as jest.Mock).mock.calls[0][0].name).toBe(name)
     })
 
     it('name is optional (omitted -> undefined, not a join of blanks)', async () => {
       const p = provider()
-      const res = await signup(makeApp(p), { email: 'a@b.co', password: STRONG })
+      const res = await signup(makeApp(p), { email: 'a@example.com', password: STRONG })
       expect(res.status).toBe(201)
       expect((p.signup as jest.Mock).mock.calls[0][0].name).toBeUndefined()
     })
 
     it('legacy firstName/lastName are rejected (additionalProperties:false)', async () => {
       const p = provider()
-      const res = await signup(makeApp(p), { email: 'a@b.co', password: STRONG, firstName: 'Ada', lastName: 'L' })
+      const res = await signup(makeApp(p), { email: 'a@example.com', password: STRONG, firstName: 'Ada', lastName: 'L' })
       expect(res.status).toBe(400)
       expect(res.body.code).toBe('MALFORMED')
       expect(p.signup).not.toHaveBeenCalled()
@@ -182,8 +182,8 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
 
     it('rejects a non-string or over-long name', async () => {
       const p = provider()
-      expect((await signup(makeApp(p), { email: 'a@b.co', password: STRONG, name: 5 })).status).toBe(400)
-      expect((await signup(makeApp(p), { email: 'a@b.co', password: STRONG, name: 'x'.repeat(256) })).status).toBe(400)
+      expect((await signup(makeApp(p), { email: 'a@example.com', password: STRONG, name: 5 })).status).toBe(400)
+      expect((await signup(makeApp(p), { email: 'a@example.com', password: STRONG, name: 'x'.repeat(256) })).status).toBe(400)
       expect(p.signup).not.toHaveBeenCalled()
     })
   })
@@ -193,7 +193,7 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
       const p = provider()
       const app = makeApp(p)
       expect((await signup(app, { email: 'nope', password: STRONG })).status).toBe(400)
-      expect((await signup(app, { email: 'a@b.co' })).status).toBe(400)
+      expect((await signup(app, { email: 'a@example.com' })).status).toBe(400)
       expect((await signup(app, {})).status).toBe(400)
       expect(p.signup).not.toHaveBeenCalled()
     })
@@ -201,7 +201,7 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
 
   describe('password policy enforcement', () => {
     it('accepts a compliant password', async () => {
-      const res = await signup(makeApp(provider()), { email: 'a@b.co', password: STRONG })
+      const res = await signup(makeApp(provider()), { email: 'a@example.com', password: STRONG })
       expect(res.status).toBe(201)
     })
 
@@ -213,7 +213,7 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
       ['no symbol', 'CorrectHorse99'],
     ])('rejects a weak password (%s) with 422 PASSWORD_POLICY before touching the provider', async (_l, password) => {
       const p = provider()
-      const res = await signup(makeApp(p), { email: 'a@b.co', password })
+      const res = await signup(makeApp(p), { email: 'a@example.com', password })
       expect(res.status).toBe(422)
       expect(res.type).toMatch(/json/)
       expect(res.body.code).toBe('PASSWORD_POLICY')
@@ -223,15 +223,15 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
     })
 
     it('the weak-password error is distinct from email-exists (409) and provider-unavailable (503)', async () => {
-      const weak = await signup(makeApp(provider()), { email: 'a@b.co', password: 'weak' })
+      const weak = await signup(makeApp(provider()), { email: 'a@example.com', password: 'weak' })
 
       const conflict = await signup(makeApp(provider({ signup: jest.fn().mockRejectedValue(new ConflictError()) })), {
-        email: 'a@b.co', password: STRONG,
+        email: 'a@example.com', password: STRONG,
       })
 
       const unavailable = Object.assign(new Error('down'), { name: 'AuthentikUnavailableError' })
       const down = await signup(makeApp(provider({ signup: jest.fn().mockRejectedValue(unavailable) })), {
-        email: 'a@b.co', password: STRONG,
+        email: 'a@example.com', password: STRONG,
       })
 
       expect([weak.status, conflict.status, down.status]).toEqual([422, 409, 503])
@@ -244,7 +244,7 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
   describe('Turnstile verification', () => {
     it('captcha NOT configured: no token required and Cloudflare is never called', async () => {
       const fetchMock = stubSiteverify()
-      const res = await signup(makeApp(provider()), { email: 'a@b.co', password: STRONG })
+      const res = await signup(makeApp(provider()), { email: 'a@example.com', password: STRONG })
       expect(res.status).toBe(201)
       expect(fetchMock).not.toHaveBeenCalled()
     })
@@ -258,7 +258,7 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
       it('valid token -> 201, and the provider is called', async () => {
         const fetchMock = stubSiteverify()
         const p = provider()
-        const res = await signup(makeApp(p), { email: 'a@b.co', password: STRONG, turnstileToken: TOKEN })
+        const res = await signup(makeApp(p), { email: 'a@example.com', password: STRONG, turnstileToken: TOKEN })
         expect(res.status).toBe(201)
         expect(fetchMock).toHaveBeenCalledTimes(1)
         expect(p.signup).toHaveBeenCalledTimes(1)
@@ -269,7 +269,7 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
       it('missing token -> 400 and no enrollment', async () => {
         const fetchMock = stubSiteverify()
         const p = provider()
-        const res = await signup(makeApp(p), { email: 'a@b.co', password: STRONG })
+        const res = await signup(makeApp(p), { email: 'a@example.com', password: STRONG })
         expect(res.status).toBe(400)
         expect(res.body.code).toBe('CAPTCHA_FAILED')
         expect(fetchMock).not.toHaveBeenCalled()
@@ -280,7 +280,7 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
         process.env.TURNSTILE_SECRET_KEY = SECRET_FAIL
         stubSiteverify()
         const p = provider()
-        const res = await signup(makeApp(p), { email: 'a@b.co', password: STRONG, turnstileToken: TOKEN })
+        const res = await signup(makeApp(p), { email: 'a@example.com', password: STRONG, turnstileToken: TOKEN })
         expect(res.status).toBe(400)
         expect(res.body.code).toBe('CAPTCHA_FAILED')
         expect(p.signup).not.toHaveBeenCalled()
@@ -289,7 +289,7 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
       it('Cloudflare unreachable -> 503 PROVIDER_UNAVAILABLE + Retry-After (fail closed)', async () => {
         ;(global as any).fetch = jest.fn().mockRejectedValue(new Error('network'))
         const p = provider()
-        const res = await signup(makeApp(p), { email: 'a@b.co', password: STRONG, turnstileToken: TOKEN })
+        const res = await signup(makeApp(p), { email: 'a@example.com', password: STRONG, turnstileToken: TOKEN })
         expect(res.status).toBe(503)
         expect(res.body.code).toBe('PROVIDER_UNAVAILABLE')
         expect(res.headers['retry-after']).toBeDefined()
@@ -298,14 +298,14 @@ describe('POST /signup — flag ON (1.0.0 contract)', () => {
 
       it('a weak password is rejected BEFORE the single-use token is spent', async () => {
         const fetchMock = stubSiteverify()
-        const res = await signup(makeApp(provider()), { email: 'a@b.co', password: 'weak', turnstileToken: TOKEN })
+        const res = await signup(makeApp(provider()), { email: 'a@example.com', password: 'weak', turnstileToken: TOKEN })
         expect(res.status).toBe(422)
         expect(fetchMock).not.toHaveBeenCalled()
       })
 
       it('the response never contains the secret', async () => {
         stubSiteverify()
-        const res = await signup(makeApp(provider()), { email: 'a@b.co', password: STRONG, turnstileToken: TOKEN })
+        const res = await signup(makeApp(provider()), { email: 'a@example.com', password: STRONG, turnstileToken: TOKEN })
         expect(JSON.stringify(res.body)).not.toContain(SECRET_PASS)
       })
     })
@@ -380,7 +380,7 @@ describe('GET /signup/email-available — alias of the live availability handler
   it('flag OFF: dark (404), provider never consulted', async () => {
     pinFlag(false)
     const p = provider()
-    const res = await alias(makeApp(p), 'a@b.co')
+    const res = await alias(makeApp(p), 'a@example.com')
     expect(res.status).toBe(404)
     expect(p.emailExists).not.toHaveBeenCalled()
   })
@@ -418,7 +418,7 @@ describe('GET /signup/email-available — alias of the live availability handler
 
     it('FAIL-OPEN: a provider error answers 200 { available:true }, never a 5xx', async () => {
       const p = provider({ emailExists: jest.fn().mockRejectedValue(new Error('db down')) })
-      const res = await alias(makeApp(p), 'a@b.co')
+      const res = await alias(makeApp(p), 'a@example.com')
       expect(res.status).toBe(200)
       expect(res.body).toEqual({ available: true })
     })
