@@ -19,6 +19,7 @@ import {
   assertAliasable,
   assertLocalDepsResolvable,
   assertPackageProvenance,
+  curlAuthConfig,
 } from '../publish-packages.mjs'
 
 test('aliasFor maps the canonical scope onto the owner scope', () => {
@@ -393,4 +394,17 @@ test('existing packages must be linked to this repository', () => {
   assert.throws(() => assertPackageProvenance(
     '@fuzeone/fuzefront-thing', {}, ''
   ), /GITHUB_REPOSITORY/)
+})
+
+test('curlAuthConfig: token travels on stdin as a quoted curl config header', () => {
+  assert.equal(curlAuthConfig('ghs_abc123'), 'header = "Authorization: Bearer ghs_abc123"\n')
+  // Quotes and backslashes cannot break out of the quoted value.
+  assert.equal(curlAuthConfig('a"b\\c'), 'header = "Authorization: Bearer a\\"b\\\\c"\n')
+})
+
+test('verifyExistingPackage: the token is never a curl argv element', () => {
+  const src = readFileSync(new URL('../publish-packages.mjs', import.meta.url), 'utf8')
+  const fn = src.slice(src.indexOf('function verifyExistingPackage'))
+  assert.match(fn, /'--config', '-'/)
+  assert.doesNotMatch(fn, /Authorization: Bearer \$\{token\}/)
 })

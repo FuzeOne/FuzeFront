@@ -335,6 +335,12 @@ export function assertPackageProvenance(name, metadata, expectedRepository) {
   }
 }
 
+/** A curl config line carrying the token, for `--config -` on stdin. */
+export function curlAuthConfig(token) {
+  const quoted = String(token).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  return `header = "Authorization: Bearer ${quoted}"\n`
+}
+
 function verifyExistingPackage(name) {
   const token = process.env.GITHUB_TOKEN
   if (!token) throw new Error('GITHUB_TOKEN is required to verify package provenance')
@@ -347,10 +353,16 @@ function verifyExistingPackage(name) {
         [
           '--fail', '--silent', '--show-error',
           '--header', 'Accept: application/vnd.github+json',
-          '--header', `Authorization: Bearer ${token}`,
+          // The token goes in via a curl config on stdin, never argv, so it is
+          // not visible in /proc/<pid>/cmdline or `ps` while curl runs.
+          '--config', '-',
           `https://api.github.com/orgs/FuzeOne/packages/npm/${packageName}`,
         ],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+        {
+          encoding: 'utf8',
+          input: curlAuthConfig(token),
+          stdio: ['pipe', 'pipe', 'pipe'],
+        }
       )
     )
   } catch {
