@@ -334,17 +334,23 @@ A new slice is not added to this plan without a row there.
    `portal.created`, and selection-list-service's org projection and platform guard consume
    `identity.org.updated.isActive`. Every later slice (the host backend's projection, retiring the legacy
    writer) consumes these events, so they come first.
-2. **Security-owned domain bindings** *(backend, security-service)* — a security-service domains table
+2. **Security-owned domain bindings + identity policy** *(backend, security-service)* — (a) a
+   security-service domains table
    (many per portal; verification status and TLS status per binding; EPIC-16 custom-domain status
    persisted), with `organization_portal_attributes.custom_domain`
    (`016_create_organization_portal_attributes.ts:70`, a single nullable string with no verification or TLS
    state) migrated into it. It comes **before** the snapshot and the legacy adoption because both need
    somewhere to put a domain's verification and TLS state: without it, adopting the legacy `portal_domains`
    rows (slice 4) would silently drop that state, and the verified-only resolution rule (§2) would have
-   nothing to read.
+   nothing to read. (b) An `identity_policy` attribute on the portal (JSON, same shape as the legacy
+   `portals.identity_policy`, `012_create_portals_table.ts:90`). Migration 016 has no column for it, yet the
+   boot payload derives the signup and forgot-password URLs from it
+   (`rowToPortalContext`, `backend/src/repositories/portalRepository.ts:264-296`, `allowSelfSignup` / `allowPasswordLogin`), so
+   without a destination, adoption would silently drop each legacy portal's signup / password-reset
+   policy.
 3. **`portal.updated` snapshot + host-backend resolution read model** *(backend, two services)* — (a)
    security-service adds `portal.updated` (envelope v2, Python mirror) carrying the full attribute snapshot
-   (branding, the slice 2 domain bindings, catalog mode, billing mode, status), emitted in the create
+   (branding, the slice 2 domain bindings and identity policy, catalog mode, billing mode, status), emitted in the create
    transaction and on every attribute change — `portal.created` alone cannot initialise the boot payload, it
    has no branding or domains. (b) The host backend consumes `portal.created` / `portal.updated` /
    `identity.org.updated` (it already runs a consumer for `ref_index`), upserting by snapshot with a version
@@ -352,7 +358,14 @@ A new slice is not added to this plan without a row there.
    blocks it. (c) Bootstrap for portals that existed before (a): a one-shot owner-mediated backfill —
    security-service re-emits a `portal.updated` snapshot for every existing portal through the outbox (an
    internal, Permit-gated admin operation), so the projection is never seeded by reading another service's
-   tables. Adds the verified-only and platform-host-only-fallback rules (§2).
+   tables. (d) **`ref_index` backfill:** `ref_index` projects portal existence only from `portal.created`
+   (`packages/identity/src/ref-index.ts:206-225`), and the snapshot is a different topic, so (c) alone
+   leaves every portal created before slice 1 unknown to L1 checks — and the legacy writer's direct
+   `portal.created` publishes carried the legacy portal UUID, not the org UUID. The same backfill operation
+   re-emits an idempotent `portal.created` under the canonical id (the portal org's storage UUID) for every
+   existing org-tree portal; slice 4 does the same for each adopted legacy portal. No consumer may enforce
+   L1 `assertRefExists('portal', …)` on these ids until the backfill has run. Adds the verified-only and
+   platform-host-only-fallback rules (§2).
 4. **Adopt legacy portal records into security-service** *(backend, security-service, one-shot + map)* —
    legacy portals are not org-tree portals: `provisionPortal` mints a portal UUID **separate** from the org
    UUID (`backend/src/services/portalProvisioning.ts:365` vs `:399`) and writes no
@@ -362,19 +375,33 @@ A new slice is not added to this plan without a row there.
    (`backend/src/services/ensureMendysPortal.ts:146-161`). For every non-root `portals` row, executed by the
    owner through its own write path and outbox (never by another service writing its tables): (a) create the
    `organization_portal_attributes` row for `portals.organization_id` from the legacy branding / billing mode
-   / owner email / status / `identity_mode`, with **`app_catalog_mode = 'custom'`** — the legacy model has no
+   / owner email / status / `identity_mode` / `identity_policy` (into the slice 2 attribute), with
+   **`app_catalog_mode = 'custom'`** — the legacy model has no
    catalog mode and its readers already show a non-root portal only its `portal_apps` rows, so `custom` is
    the mode that preserves today's behaviour (the security API's own default is `inherit`,
    `portals.ts:267`); (b) adopt its `portal_domains` into the slice 2 table with verification and TLS status
-   preserved; (c) emit the slice 3 snapshot; (d) publish a durable **legacy-id map**
+   preserved; (c) emit the slice 3 snapshot and an idempotent `portal.created` under the org UUID (the
+   slice 3 `ref_index` backfill); (d) publish a durable **legacy-id map**
    `legacy_portal_id → organization_id` (the root's `prt_fuzefront` maps to `ROOT_ORG_ID`). This slice
    rewrites **no** consumer's stored ids — those still have foreign keys into `portals.id` and move in
    slice 5. Idempotent and resumable; a dry-run report lists every unmappable row before anything moves.
+   (e) **Write window.** From the adoption run until slice 6 retires it, the legacy writer is still live
+   (`/api/v1/admin/portals` → its in-file repository `update`, `backend/src/routes/adminPortals.ts:162-179`,
+   which writes name / status / billing mode /
+   branding / identity policy to `portals`), so an edit made there after adoption would never reach
+   security-service and readers switched in slice 5 would serve stale data. Adoption therefore ends with
+   the legacy writer **frozen or forwarded**: either its mutating handlers return `409 PORTAL_ADOPTED` for
+   an adopted portal (preferred: smallest, and the security console already covers those edits), or they
+   forward the change to security-service's write path instead of writing `portals`. Creation through the
+   legacy API is frozen the same way, so no un-adopted portal can appear. Before any service's slice 5
+   cutover switches a reader, a **final catch-up** re-runs the idempotent adoption diff (legacy row vs
+   security record, field by field) and must report zero differences.
 5. **Per-service cutover off the legacy `portals` table** *(backend, one coordinated PR per owning
    service)* — each service, in **one** migration + release, in this order: drop its foreign keys into
    `portals.id`, rewrite its stored legacy portal ids with the slice 4 map, and switch its readers to its own
    projection of the slice 3 snapshot, keyed by the portal org UUID; legacy `portalId` claims keep working
-   through a dual-accept window until they expire. The order inside the migration is forced: rewriting a
+   through a dual-accept window until they expire. A cutover starts only after slice 4's freeze is on
+   and its final catch-up reports zero differences. The order inside the migration is forced: rewriting a
    referencing column to an org UUID while the FK into `portals.id` still exists violates the constraint,
    and dropping the FK in a separate earlier release leaves the column unchecked with nothing reading the
    new value. The complete reader inventory is §10a; per service:
@@ -434,14 +461,34 @@ slice with a lower number; a dependency on a later slice is an ordering bug.
 | Slice | Requires | Provided by |
 |---|---|---|
 | 1 lifecycle events | `organization_portal_attributes` (016); outbox `enqueueEvent`; frozen `portal.created` + `identity.org.updated` schemas | `master` |
-| 2 domain bindings | `organization_portal_attributes.custom_domain` to migrate (016) | `master` |
-| 3 snapshot + host read model | lifecycle events on create/suspend/resume; a domains table with verification/TLS state to snapshot; host `ref_index` consumer | 1; 2; `master` |
-| 4 adopt legacy records | attributes table + owner write path; domains table to adopt `portal_domains` into; `portal.updated` to announce adopted portals | `master`; 2; 3 |
-| 5 per-service cutover | snapshot to project from (incl. catalog mode); every portal present in security-service with a catalog mode; legacy-id map | 3; 4; 4 |
+| 2 domain bindings + identity policy | `organization_portal_attributes.custom_domain` to migrate (016); legacy `identity_policy` shape to mirror (012) | `master` |
+| 3 snapshot + host read model + `ref_index` backfill | lifecycle events on create/suspend/resume; domains table and identity-policy attribute to snapshot; host `ref_index` consumer; `portal.created` projection in `ref_index` | 1; 2; `master`; `master` |
+| 4 adopt legacy records + freeze legacy writes | attributes table + owner write path; domains table and identity-policy attribute to adopt into; `portal.updated` + `portal.created` backfill to announce adopted portals; security write path to forward to (if forwarding) | `master`; 2; 3; `master` |
+| 5 per-service cutover | snapshot to project from (incl. catalog mode, identity policy); every portal present in security-service with a catalog mode; legacy-id map; legacy writer frozen/forwarded + zero-diff catch-up; `ref_index` knows every canonical portal id (before L1 on `portal_apps`) | 3; 4; 4; 4; 3 + 4 |
 | 6 retire legacy writer | no reader left on `portals` / `portal_domains` (§10a empty); legacy records adopted (incl. Mendys) | 5; 4 |
 | 7 portal-scoped sessions | host read model keyed by org UUID; every reader on org UUID with dual-accept; catalog-mode (`inherit`) branch | 3; 5; 5 |
 | 8 identity-tenant link | attribute carried by the snapshot; host projection to consume it; Host → portal at the issuer | 3; 3; 7 |
 | 9 wire-id conformance | no legacy portal ids stored or minted anywhere; §12 decision 1 | 5 + 6; owner |
+
+### Per-slice detailed design required
+
+This document is the roadmap: slice order, ownership, and the dependencies above. It is deliberately **not**
+the data-migration design of any slice, and it cannot be made complete enough to be one. Every slice PR
+must carry its own design, reviewed against the code at the time it is built, covering at least:
+
+- **Field-by-field mapping** for anything it moves or adopts: every source column, its destination, and
+  an explicit "dropped because…" for any field with no destination (the `identity_policy` gap was this
+  class of finding).
+- **Write-window consistency:** which writers are live during the change, how they are frozen or forwarded,
+  and the catch-up / zero-diff check that runs before readers switch.
+- **Constraint order:** foreign keys, uniqueness and NOT NULL constraints that the migration's steps must
+  respect, in the order they run.
+- **Event and projection seeding:** which projections (`ref_index`, the host read model, per-service
+  projections) must be backfilled, under which canonical ids, before any reader or L1 check depends on them.
+- **Rollback:** how the flag-OFF state behaves after the data has moved, and what is reversible.
+
+Findings of those kinds belong in the slice PR's review, not in further rounds on this roadmap. A slice
+whose design reveals a new prerequisite adds a row to the table above in the same PR.
 
 ---
 
