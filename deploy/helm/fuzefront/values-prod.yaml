@@ -99,6 +99,12 @@ backend:
     tokenSecretKey: "UNLEASH_CLIENT_TOKEN"
   <<: *elasticPlacement
 
+# Cloudflare terminates public TLS before forwarding to the cluster's
+# HTTP-only ingress, so provider-facing OAuth callbacks must not infer their
+# scheme from ingress.tls.enabled.
+connectors:
+  publicBaseUrl: "https://app.fuzefront.com"
+
 frontend:
   image:
     repository: ghcr.io/izzywdev/fuzefront-frontend
