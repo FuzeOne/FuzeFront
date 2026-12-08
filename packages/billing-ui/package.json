@@ -31,7 +31,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/izzywdev/FuzeFront.git",
+    "url": "git+https://github.com/FuzeOne/FuzeFront.git",
     "directory": "packages/billing-ui"
   },
   "author": "FuzeFront Team",

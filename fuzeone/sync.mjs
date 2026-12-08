@@ -3,7 +3,7 @@
 // Dependency-free (Node >=18 built-ins only). Idempotent: safe to re-run.
 //
 // Usage:
-//   node fuzeone/sync.mjs [--target DIR] [--scope @fuzefront] [--hub izzywdev/FuzeFront]
+//   node fuzeone/sync.mjs [--target DIR] [--scope @fuzefront] [--hub FuzeOne/FuzeFront]
 //                         [--hub-ref v1] [--repo NAME] [--check] [--dry-run]
 //
 // --check    report drift (what would change) and exit non-zero if anything differs; writes nothing.
@@ -11,7 +11,7 @@
 //
 // The script reads canonical files from the HUB checkout it lives in (its repo root),
 // substitutes {{REPO}}/{{SCOPE}}/{{HUB}}/{{HUB_REF}}, and writes them into --target.
-// Run it from a checkout of the hub (izzywdev/FuzeFront); see fuzeone/README.md for the
+// Run it from a checkout of the hub (FuzeOne/FuzeFront); see fuzeone/README.md for the
 // bootstrap-from-hub one-liner that fetches the hub first.
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
@@ -48,7 +48,7 @@ const vars = {
   HUB_REF: args.hubRef || manifest.hubRef,
   // Repo owner (org/user), derived from HUB "owner/repo" — used to template the
   // Argo app-of-apps/project repoURL for the target member repo.
-  OWNER: (HUB || 'izzywdev/FuzeFront').split('/')[0],
+  OWNER: (HUB || 'FuzeOne/FuzeFront').split('/')[0],
 };
 
 const isDir = (p) => { try { return statSync(p).isDirectory(); } catch { return false; } };

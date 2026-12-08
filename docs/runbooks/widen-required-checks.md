@@ -24,7 +24,7 @@ CLAUDE.md, under *Branch lifecycle*, says:
 That is the intent. It is not what the repo enforces. Measured against the live ruleset:
 
 ```
-$ gh api repos/izzywdev/FuzeFront/rulesets/17974934 \
+$ gh api repos/FuzeOne/FuzeFront/rulesets/17974934 \
     --jq '.rules[]|select(.type=="required_status_checks")|.parameters.required_status_checks|length'
 11
 ```
@@ -94,10 +94,10 @@ No candidate was red anywhere, so widening the set stalls nothing already in fli
 > **This section originally said "admin required" and gave a hand-run `gh api -X PUT`.**
 > That was wrong in the way that matters: it sent the work to a human with a browser, and so
 > it never got done. There is an automated path, it has existed the whole time, and a stale
-> note in FuzeSDLC is what hid it (corrected in izzywdev/FuzeSDLC#360).
+> note in FuzeSDLC is what hid it (corrected in FuzeOne/FuzeSDLC#360).
 
-**The mechanism:** `izzywdev/FuzeSDLC` → `.github/workflows/apply-ruleset.yml`,
-`workflow_dispatch` with `repo: izzywdev/FuzeFront`. It runs `scripts/apply_ruleset.sh` →
+**The mechanism:** `FuzeOne/FuzeSDLC` → `.github/workflows/apply-ruleset.yml`,
+`workflow_dispatch` with `repo: FuzeOne/FuzeFront`. It runs `scripts/apply_ruleset.sh` →
 `scripts/ruleset_sync.py` under `GOVERNANCE_TOKEN` (a repo-administration token held as a
 FuzeSDLC secret — never in this repo, never in an agent session).
 
@@ -154,7 +154,7 @@ more than half vacuous buys far less than making the existing eleven enforce, an
 the staging. The policy's instruction is explicit: **de-vacuum it, do not de-list it.**
 
 **Order of work:** Stage 0 (de-vacuum, no ruleset edit) → confirm green → update FuzeSDLC's
-`required_now` → dispatch `apply-ruleset.yml` with `repo: izzywdev/FuzeFront`.
+`required_now` → dispatch `apply-ruleset.yml` with `repo: FuzeOne/FuzeFront`.
 
 ### Corrections to §2's candidate set
 
@@ -241,9 +241,9 @@ wherever the two below appear.)
 ### Verified current state (2026-10-26)
 
 ```
-$ gh api repos/izzywdev/FuzeFront/rulesets/17974934 --jq '.name'
+$ gh api repos/FuzeOne/FuzeFront/rulesets/17974934 --jq '.name'
 Protect default branch
-$ gh api repos/izzywdev/FuzeFront/rulesets/17974934 \
+$ gh api repos/FuzeOne/FuzeFront/rulesets/17974934 \
     --jq '[.rules[]|select(.type=="required_status_checks")|.parameters.required_status_checks[].context]|length'
 11
 ```
@@ -275,7 +275,7 @@ Policy (`governance/required-checks.json` `order`: *"listed is last"*) is **de-v
 widen**. Run this repo's own auditor to see the remaining Stage-0 worklist:
 
 ```bash
-GITHUB_REPOSITORY=izzywdev/FuzeFront python3 scripts/gate_required_checks.py .
+GITHUB_REPOSITORY=FuzeOne/FuzeFront python3 scripts/gate_required_checks.py .
 ```
 
 Measured 2026-10-26 — **6 of the 11 already-required contexts still cannot fail** (warnings, not
@@ -297,7 +297,7 @@ authors the FuzeSDLC edit; **devops-engineer / an admin holding `GOVERNANCE_TOKE
 **Step 0 — precondition (platform-governance / owner).** Land Stage 0 per §3, or obtain the
 owner's explicit waiver to list these two ahead of it. Confirm `gate_required_checks.py` is green.
 
-**Step 1 — FuzeSDLC `required_now` + audit (platform-governance).** In **`izzywdev/FuzeSDLC`**,
+**Step 1 — FuzeSDLC `required_now` + audit (platform-governance).** In **`FuzeOne/FuzeSDLC`**,
 edit `governance/required-checks.json`. Under `repos.FuzeFront.required_now`, add the two contexts;
 under `repos.FuzeFront.audit`, add a matching entry for EACH (C5 `honest_audit` fails a required
 context that has no audit entry — unclassified is not fine):
@@ -327,11 +327,11 @@ target + condition (not name), so it updates id `17974934` in place and cannot d
 `pull_request`/`required_signatures` rules:
 
 ```bash
-# in a checkout of izzywdev/FuzeSDLC, or via the Actions UI:
-gh workflow run apply-ruleset.yml -R izzywdev/FuzeSDLC \
-  -f repo=izzywdev/FuzeFront -f mode=apply
+# in a checkout of FuzeOne/FuzeSDLC, or via the Actions UI:
+gh workflow run apply-ruleset.yml -R FuzeOne/FuzeSDLC \
+  -f repo=FuzeOne/FuzeFront -f mode=apply
 # then watch it:
-gh run watch "$(gh run list -R izzywdev/FuzeSDLC -w apply-ruleset.yml -L1 --json databaseId --jq '.[0].databaseId')" -R izzywdev/FuzeSDLC
+gh run watch "$(gh run list -R FuzeOne/FuzeSDLC -w apply-ruleset.yml -L1 --json databaseId --jq '.[0].databaseId')" -R FuzeOne/FuzeSDLC
 ```
 
 (Field names follow `apply-ruleset.yml`'s `workflow_dispatch.inputs`; if an input is named
@@ -340,7 +340,7 @@ differently there, use that name — the operative inputs are the target repo an
 **Step 3 — verify live (anyone).** The count must become 13 and both names must appear:
 
 ```bash
-gh api repos/izzywdev/FuzeFront/rulesets/17974934 \
+gh api repos/FuzeOne/FuzeFront/rulesets/17974934 \
   --jq '[.rules[]|select(.type=="required_status_checks")|.parameters.required_status_checks[].context]
          | {count: length, has_frames: (index("gate-frames-schema")!=null), has_ds: (index("gate-ds-artifact")!=null)}'
 # expect: {"count":13,"has_frames":true,"has_ds":true}
@@ -382,7 +382,7 @@ merged result and merges in order, which removes that treadmill entirely.
    PR-triggered jobs still lack `merge_group`, which is fine while they stay non-required but must
    be added before the queue can gate on them. Adding a `merge_group:` trigger to a workflow does
    **not** by itself enable the queue — the ruleset has no `merge_queue` rule today (verified:
-   `gh api repos/izzywdev/FuzeFront/rulesets/17974934 --jq '.rules[].type'` lists `deletion`,
+   `gh api repos/FuzeOne/FuzeFront/rulesets/17974934 --jq '.rules[].type'` lists `deletion`,
    `non_fast_forward`, `pull_request`, `required_status_checks`, `required_signatures`, and no
    `merge_queue`).
 

@@ -10,8 +10,8 @@ name: Publish fuzefront-telemetry (Python)
 # authenticates against (the same GITHUB_TOKEN that serves npm.pkg.github.com).
 #
 # Consumers install either:
-#   pip install https://github.com/izzywdev/FuzeFront/releases/download/telemetry-py-vX.Y.Z/fuzefront_telemetry-X.Y.Z-py3-none-any.whl
-#   pip install "git+https://github.com/izzywdev/FuzeFront.git@telemetry-py-vX.Y.Z#subdirectory=packages/telemetry-py"
+#   pip install https://github.com/FuzeOne/FuzeFront/releases/download/telemetry-py-vX.Y.Z/fuzefront_telemetry-X.Y.Z-py3-none-any.whl
+#   pip install "git+https://github.com/FuzeOne/FuzeFront.git@telemetry-py-vX.Y.Z#subdirectory=packages/telemetry-py"
 # The first is preferred — it is a pinned immutable artifact and needs no git.
 
 on:

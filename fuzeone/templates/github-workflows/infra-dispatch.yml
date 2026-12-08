@@ -1,7 +1,7 @@
 # Managed by fuzeone — event-driven, decoupled IaC. When this repo's declarative infra/deploy intent
 # changes (deploy/terraform/** , deploy/argocd/**), notify FuzeInfra (the cluster owner + sole
 # credential holder) to reconcile it. This repo holds NO cluster creds — only FUZEINFRA_DISPATCH_TOKEN,
-# a narrowly-scoped token whose only power is to fire a repository_dispatch on izzywdev/FuzeInfra.
+# a narrowly-scoped token whose only power is to fire a repository_dispatch on FuzeOne/FuzeInfra.
 name: Infra request → FuzeInfra
 on:
   push:
@@ -38,7 +38,7 @@ jobs:
           if [ -z "${GH_TOKEN}" ]; then
             echo "::error::FUZEINFRA_DISPATCH_TOKEN not set — cannot dispatch to FuzeInfra."; exit 1
           fi
-          gh api repos/izzywdev/FuzeInfra/dispatches \
+          gh api repos/FuzeOne/FuzeInfra/dispatches \
             -f event_type=infra-request \
             -F "client_payload[repo]=${{ github.repository }}" \
             -F "client_payload[ref]=${{ github.sha }}" \

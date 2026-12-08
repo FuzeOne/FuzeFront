@@ -41,6 +41,6 @@ A strong first PR is small, reproducible, and easy to review. Include:
 
 Browse the open issues:
 
-https://github.com/izzywdev/FuzeFront/issues
+https://github.com/FuzeOne/FuzeFront/issues
 
 If the existing tasks are not a fit, use the **Good first issue proposal** template and suggest a small improvement you found while exploring the repo.
