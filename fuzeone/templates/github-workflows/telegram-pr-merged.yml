@@ -2,7 +2,7 @@
 # Requires secrets TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (inherited).
 #
 # SELF-CONTAINED (inlined), not a `uses:` call into izzywdev/AITools — AITools is
-# being retired (izzywdev/FuzeSDLC governance/reusable-workflows.md). Deliberately
+# being retired (FuzeOne/FuzeSDLC governance/reusable-workflows.md). Deliberately
 # plain `curl` rather than a marketplace Telegram action: this sends one HTTP POST,
 # and a third-party action here would be a supply-chain dependency that sees
 # TELEGRAM_BOT_TOKEN for no benefit.

@@ -17,8 +17,8 @@ import { Knex } from 'knex'
  * `slug: row.slug` verbatim (app-registry/service.ts) and `register.sh` re-PUTs
  * that manifest on every pod start:
  *
- *   izzywdev/FuzeSales/registration/manifest.json    -> "slug": "sales"
- *   izzywdev/FuzeService/registration/manifest.json  -> "slug": "service"
+ *   FuzeOne/FuzeSales/registration/manifest.json    -> "slug": "sales"
+ *   FuzeOne/FuzeService/registration/manifest.json  -> "slug": "service"
  *
  * So `sales` and `service` are the rows those products keep refreshing, and
  * `fuzesales` / `fuzeservice` are orphans from an earlier registration under a
@@ -50,7 +50,7 @@ import { Knex } from 'knex'
  * WHAT THIS DOES NOT CLAIM. Suspending `fuzeservice` removes the only Service
  * tile that currently LOADS: `service` points at
  * app.fuzefront.com/apps/service/remoteEntry.js, which 404s until
- * izzywdev/FuzeService#84 lands (its nginx ConfigMap carries the right
+ * FuzeOne/FuzeService#84 lands (its nginx ConfigMap carries the right
  * /apps/service/ alias, but the pod never restarted to pick it up). The
  * activated-canonical guard cannot detect that — it checks that a row exists,
  * not that its bundle loads. Land FuzeService#84 first; there is deliberately
@@ -70,12 +70,12 @@ const DUPLICATES: Duplicate[] = [
   {
     orphan: 'fuzesales',
     canonical: 'sales',
-    source: 'izzywdev/FuzeSales registration/manifest.json',
+    source: 'FuzeOne/FuzeSales registration/manifest.json',
   },
   {
     orphan: 'fuzeservice',
     canonical: 'service',
-    source: 'izzywdev/FuzeService registration/manifest.json',
+    source: 'FuzeOne/FuzeService registration/manifest.json',
   },
 ]
 

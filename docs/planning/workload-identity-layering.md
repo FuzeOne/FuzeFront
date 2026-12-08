@@ -10,7 +10,7 @@
 > **What it does NOT change:** FuzeFront's security service still holds
 > `tokenreviews: create` cluster-wide. Only the platform broker in §4 removes
 > that, and the broker does not exist. The FuzeInfra half is delegated in
-> [izzywdev/FuzeInfra#1307](https://github.com/izzywdev/FuzeInfra/issues/1307).
+> [FuzeOne/FuzeInfra#1307](https://github.com/FuzeOne/FuzeInfra/issues/1307).
 >
 > **Three claims in the originating analysis turned out to be wrong.** They are
 > corrected in §2 and §6 rather than quietly dropped, because each one would have
@@ -361,7 +361,7 @@ still render. **Not verified from this session:** that a FuzeKeys workload
 session does not have and must not improvise; it is named in the NOT DONE list of
 the delivering PR.
 
-## 7. Delegated to FuzeInfra — [#1307](https://github.com/izzywdev/FuzeInfra/issues/1307)
+## 7. Delegated to FuzeInfra — [#1307](https://github.com/FuzeOne/FuzeInfra/issues/1307)
 
 FuzeInfra is never edited from a consuming repo (CLAUDE.md). Requested there, concretely:
 

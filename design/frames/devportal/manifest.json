@@ -292,7 +292,7 @@
         "[data-panel='spec-header']",
         "[data-spec='fuzefront/app-registry-service']",
         "[data-spec-version='v1.4.0']",
-        "[data-source-repo='izzywdev/FuzeFront']",
+        "[data-source-repo='FuzeOne/FuzeFront']",
         "[data-panel='spec-overview']",
         "[data-panel='endpoint-list']",
         "[data-operation='registerApp']",

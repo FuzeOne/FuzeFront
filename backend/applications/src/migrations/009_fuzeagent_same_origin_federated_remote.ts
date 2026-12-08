@@ -3,7 +3,7 @@ import { Knex } from 'knex'
 /**
  * Extends 008 (`008_same_origin_federated_remotes.ts`) to add `fuzeagent`,
  * matching the same-origin mount landed on the FuzeAgent side
- * (izzywdev/FuzeAgent#184, `deploy/helm/fuzeagent` `federatedMount` +
+ * (FuzeOne/FuzeAgent#184, `deploy/helm/fuzeagent` `federatedMount` +
  * `services/ui-react/vite.config.ts` `base: '/apps/fuzeagent/'` +
  * `assetsDir: ''`). 008 shipped only `fuzequality` and `clock` — `fuzeagent`
  * was left out of that allow-list and this migration is the companion fix.

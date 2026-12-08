@@ -2,7 +2,7 @@
 key: FF-EPIC-02
 title: AI Chat platform — @fuzefront/chat-ui npm pkg + chat microservice (Anthropic + AG-UI + RAG + continuous history)
 label: [fuzefront, chat, design-system-first, contract-first, paginated, permit-gated]
-github: https://github.com/izzywdev/FuzeFront/issues/120
+github: https://github.com/FuzeOne/FuzeFront/issues/120
 status: ready
 priority: High
 domain: AI / Chat
@@ -18,7 +18,7 @@ domain: AI / Chat
 | **Owner** | Orchestrator (contract-designer → backend/frontend/test/devops fan-out) |
 | **Target Release** | Next deploy window |
 | **Effort Estimate** | XL |
-| **GitHub** | [#120](https://github.com/izzywdev/FuzeFront/issues/120) |
+| **GitHub** | [#120](https://github.com/FuzeOne/FuzeFront/issues/120) |
 
 ---
 
@@ -80,7 +80,7 @@ domain: AI / Chat
 - **Related:** Prior chat prototype #68/#79; LiteLLM gateway path; ChromaDB already deployed in prod.
 
 ### 📎 References
-- GitHub issue: https://github.com/izzywdev/FuzeFront/issues/120
+- GitHub issue: https://github.com/FuzeOne/FuzeFront/issues/120
 - Prior work: `packages/chat-ui`, `packages/chat-client`, `feat/ai-chat-rag` (#68/#79)
 
 ---
