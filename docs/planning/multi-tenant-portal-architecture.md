@@ -118,6 +118,16 @@ stamps both on the session.
   read only `decoded.portalId`, so a differently-named claim would be invisible to both and every session
   would keep taking the claimless path. Switching
   portal is a new session, never a header.
+- **A portal claim is issued only to someone entitled to it — and is never authority on its own.** Host
+  match is not membership: on a soft (shared-directory) portal every FuzeFront account can authenticate at
+  that portal's host. So the issuer mints `portalId` only for an **active member of the portal org or a
+  descendant org**, or a principal with explicit **platform-admin** authority (Permit); anyone else gets
+  `403` (no claim, no fallback to root on a tenant host). And readers do not treat the claim as an
+  entitlement: today `GET /api/users` (`backend/src/routes/users.ts:84-120`) scopes by
+  `resolvePortalScopeDecision` (`backend/src/utils/scopeToPortal.ts:103-127`), which returns `scoped` from
+  `req.user.portalId` alone with no membership or Permit check — so a claim issued to a non-member would
+  list that portal's users. Portal-scoped reads keep a Permit check on the portal org; the claim narrows
+  the query, it does not grant it.
 - **Authentik is an implementation detail.** No Authentik hostname or path reaches the browser on a
   hard tenant's hosts; the server-side flow executor drives login (#434 scope item 5).
 
@@ -442,6 +452,18 @@ A new slice is not added to this plan without a row there.
    applications-service drops its "no claim ⇒ root" fallback only once every live session carries the
    claim. Must not ship before slice 5's catalog-mode branch, or every `inherit` portal's users see an empty
    catalog the moment they get a claim.
+   **Issuance requires entitlement, not just a host match (security).** Before minting `portalId` the
+   issuer checks that the principal is an **active member of the portal org or a descendant org** (the
+   security-service membership the org tree already holds), or holds explicit platform-admin authority in
+   Permit; otherwise it returns `403` and mints nothing. On a soft portal the shared directory means any
+   account can authenticate at the host, so without this check any account could obtain any soft portal's
+   claim. In the same slice, every portal-scoped reader stops trusting the claim alone: `scopeToPortal`'s
+   `scoped` decision (`backend/src/utils/scopeToPortal.ts:103-127`, used by `GET /api/users`,
+   `backend/src/routes/users.ts:84-120`) and the applications catalog context add a Permit check that the
+   caller may read in that portal org. Required tests: a **non-member** authenticating on a soft portal's
+   host gets no claim (`403`); a member of a descendant org gets the claim; a platform admin gets it; and a
+   token carrying a portal claim for a portal the caller is not a member of is refused by
+   `GET /api/users` (Permit deny), not served a scoped list.
 8. **Portal → identity-tenant link** *(backend + ops)* — `identityTenantId` as a portal attribute,
    validated against `securityService.tenants` at boot and carried in the slice 3 snapshot; Mendys
    enablement is the values change in §3.
@@ -466,7 +488,7 @@ slice with a lower number; a dependency on a later slice is an ordering bug.
 | 4 adopt legacy records + freeze legacy writes | attributes table + owner write path; domains table and identity-policy attribute to adopt into; `portal.updated` + `portal.created` backfill to announce adopted portals; security write path to forward to (if forwarding) | `master`; 2; 3; `master` |
 | 5 per-service cutover | snapshot to project from (incl. catalog mode, identity policy); every portal present in security-service with a catalog mode; legacy-id map; legacy writer frozen/forwarded + zero-diff catch-up; `ref_index` knows every canonical portal id (before L1 on `portal_apps`) | 3; 4; 4; 4; 3 + 4 |
 | 6 retire legacy writer | no reader left on `portals` / `portal_domains` (§10a empty); legacy records adopted (incl. Mendys) | 5; 4 |
-| 7 portal-scoped sessions | host read model keyed by org UUID; every reader on org UUID with dual-accept; catalog-mode (`inherit`) branch | 3; 5; 5 |
+| 7 portal-scoped sessions | host read model keyed by org UUID; every reader on org UUID with dual-accept; catalog-mode (`inherit`) branch; org membership (incl. descendants) at the issuer for the entitlement check; Permit portal-org read permission for claim-scoped readers | 3; 5; 5; `master` (security-service memberships); `master` (Permit) + 7 |
 | 8 identity-tenant link | attribute carried by the snapshot; host projection to consume it; Host → portal at the issuer | 3; 3; 7 |
 | 9 wire-id conformance | no legacy portal ids stored or minted anywhere; §12 decision 1 | 5 + 6; owner |
 
