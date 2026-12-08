@@ -49,7 +49,7 @@ function renderPage(path = '/invitations/tok_abc123') {
 }
 
 const flag = (on: boolean | undefined) => {
-  ;(window as unknown as { __FF_INVITE_V2__?: boolean }).__FF_INVITE_V2__ = on
+  (window as unknown as { __FF_INVITE_V2__?: boolean }).__FF_INVITE_V2__ = on
 }
 
 describe('AcceptInvitePage — flag fuzefront.identity.invite-v2', () => {
