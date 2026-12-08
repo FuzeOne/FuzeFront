@@ -76,7 +76,7 @@ jobs:
           # `slug=<absolute url>` probes the entry a manifest declares verbatim.
           #
           # `keys` needs the second form because its slug and its serve path
-          # differ: izzywdev/FuzeKeys registration/manifest.json declares
+          # differ: FuzeOne/FuzeKeys registration/manifest.json declares
           # "slug": "keys" with remoteEntry "/apps/fuzekeys/remoteEntry.js", so
           # probing /apps/keys/ would fabricate a 404. That is a legitimate case
           # of CLAUDE.md's rule that the slug and the serve path are independent.

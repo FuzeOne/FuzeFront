@@ -47,7 +47,7 @@ def main() -> None:
     # sign=True emits a placeholder JWS so the card passes schema validation
     # (the 'signatures' field is required).  The fuze-a2a runtime re-signs the
     # card at pod startup with the pod's actual key when AGENT_CARD_FILE is set:
-    #   izzywdev/FuzeAgent server.py → well_known_card() → re-sign path
+    #   FuzeOne/FuzeAgent server.py → well_known_card() → re-sign path
     #   (introduced in FuzeAgent PR #2088, "static-card topology").
     # The placeholder value is never served — the server overwrites it in memory
     # before the /.well-known/agent-card.json endpoint goes live.

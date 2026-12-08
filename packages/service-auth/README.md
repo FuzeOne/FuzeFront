@@ -12,7 +12,7 @@ false }`. A caller that checks `res.ok` / `status === 200` instead of the
 
 This package is the one implementation everyone imports instead, bound to the
 frozen contract in
-[`@fuzefront/security-client`](https://github.com/izzywdev/FuzeFront/tree/master/packages/security)
+[`@fuzefront/security-client`](https://github.com/FuzeOne/FuzeFront/tree/master/packages/security)
 (`packages/security/openapi.yaml`): `POST /api/v1/security/tokens` (issue) and
 `POST /api/v1/security/tokens/introspect` (verify). It never talks to the
 vendor identity provider behind those endpoints — only to FuzeFront.

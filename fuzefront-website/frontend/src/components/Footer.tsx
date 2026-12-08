@@ -30,14 +30,14 @@ const footerNavigation = {
   ],
   resources: [
     { name: 'Documentation', href: '/docs' },
-    { name: 'GitHub', href: 'https://github.com/izzywdev/FuzeFront' },
+    { name: 'GitHub', href: 'https://github.com/FuzeOne/FuzeFront' },
     { name: 'Status', href: '/status' },
     { name: 'Developers', href: 'https://developers.fuzefront.com' },
   ],
 }
 
 const socialLinks = [
-  { name: 'GitHub', href: 'https://github.com/izzywdev/FuzeFront', icon: Github },
+  { name: 'GitHub', href: 'https://github.com/FuzeOne/FuzeFront', icon: Github },
   { name: 'Twitter', href: 'https://twitter.com/fuzeone', icon: Twitter },
   { name: 'LinkedIn', href: 'https://linkedin.com/company/fuzeone', icon: Linkedin },
   { name: 'YouTube', href: 'https://youtube.com/fuzeone', icon: Youtube },

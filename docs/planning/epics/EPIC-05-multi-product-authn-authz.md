@@ -2,7 +2,7 @@
 key: FF-EPIC-05
 title: Multi-product authn/authz — consumer (e.g. FuzeMarket) integration: OIDC client + per-product Permit policy + ReBAC + consumer docs
 label: [fuzefront, identity, security, permit-gated, contract-first]
-github: https://github.com/izzywdev/FuzeFront/issues/115
+github: https://github.com/FuzeOne/FuzeFront/issues/115
 status: ready
 priority: High
 domain: Identity / Security
@@ -18,7 +18,7 @@ domain: Identity / Security
 | **Owner** | Orchestrator (`backend-engineer` + `docs-maintainer`; appsec-reviewer gates authz) |
 | **Target Release** | Next deploy window (PR only — no prod deploy) |
 | **Effort Estimate** | XL |
-| **GitHub** | [#115](https://github.com/izzywdev/FuzeFront/issues/115) |
+| **GitHub** | [#115](https://github.com/FuzeOne/FuzeFront/issues/115) |
 
 ---
 
@@ -97,7 +97,7 @@ domain: Identity / Security
   `docs/planning/epics/EPIC-17-personal-identity-portal-employee-reconciliation.md`.
 
 ### 📎 References
-- GitHub issue: https://github.com/izzywdev/FuzeFront/issues/115
+- GitHub issue: https://github.com/FuzeOne/FuzeFront/issues/115
 - Permit schema `backend/security/src/permit/schema.ts`; sync `backend/security/src/permit/sync-permit-schema.ts`; checks `backend/src/utils/permit/permission-check.ts`; `deploy/helm/fuzefront/values-prod.yaml` `authentik` block
 
 ---

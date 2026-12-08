@@ -189,5 +189,5 @@ options:
   the `*.prod.fuzefront.com` **Cloudflare-Access** zone (admin Zero-Trust). The CF
   tunnel ingress rule (`<host> → traefik.kube-system:80`) and the proxied CNAME are
   **FuzeInfra-owned (Terraform) — delegated to FuzeInfra** (see the values-prod ingress
-  comment / `izzywdev/FuzeInfra#43`). The Ingress here only host-matches once FuzeInfra
+  comment / `FuzeOne/FuzeInfra#43`). The Ingress here only host-matches once FuzeInfra
   has wired that CF-Access host.

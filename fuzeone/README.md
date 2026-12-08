@@ -23,7 +23,7 @@ Every generated workflow is a self-contained local file `fuzeone sync` re-stamps
 `telegram-pr-merged.yml` used to be thin callers of `izzywdev/AITools`'s reusable workflows
 (central fixes propagate); AITools is retired, so their logic is inlined into the template
 here instead, matching the fix already landed fleet-wide for the same reason
-(`izzywdev/FuzeSDLC` `governance/reusable-workflows.md`: a public repo cannot resolve a
+(`FuzeOne/FuzeSDLC` `governance/reusable-workflows.md`: a public repo cannot resolve a
 reusable workflow hosted in a private one, and inlining survives either repo's own
 visibility or existence). Re-run sync to pick up new standard versions.
 
@@ -45,7 +45,7 @@ per-repo copies to duplicate and drift. The hub repo still **commits** the canon
 
 ### New machine (first clone of any FuzeOne repo)
 ```bash
-git clone https://github.com/izzywdev/FuzeFront        # or any family repo that carries fuzeone/
+git clone https://github.com/FuzeOne/FuzeFront        # or any family repo that carries fuzeone/
 cd FuzeFront
 node fuzeone/install-user-agents.mjs --check           # preview (writes nothing)
 node fuzeone/install-user-agents.mjs                   # install/update ~/.claude/agents
@@ -70,14 +70,14 @@ prefer a fully self-contained clone.
 **The manual way** — from a checkout of this hub, target another repo:
 ```bash
 # 1. fetch the hub toolkit (or use your existing FuzeFront checkout)
-git clone --depth 1 https://github.com/izzywdev/FuzeFront /tmp/fuzeone-hub
+git clone --depth 1 https://github.com/FuzeOne/FuzeFront /tmp/fuzeone-hub
 
 # 2. preview what would change in the target repo (writes nothing)
 node /tmp/fuzeone-hub/fuzeone/sync.mjs --target /path/to/FuzePlan --check
 
 # 3. apply
 node /tmp/fuzeone-hub/fuzeone/sync.mjs --target /path/to/FuzePlan
-#    options: --scope @fuzefront  --hub izzywdev/FuzeFront  --hub-ref v1  --repo FuzePlan  --dry-run
+#    options: --scope @fuzefront  --hub FuzeOne/FuzeFront  --hub-ref v1  --repo FuzePlan  --dry-run
 ```
 Then set the repo secrets it lists (`gh secret set …`), commit on a branch, and open a PR.
 

@@ -1,12 +1,12 @@
 {
   "fuzeoneVersion": "2",
   "description": "Canonical FuzeOne family standard: the files an app-layer repo needs to be a member of the FuzeFront system and work in the proper SDLC.",
-  "hub": "izzywdev/FuzeFront",
+  "hub": "FuzeOne/FuzeFront",
   "hubRef": "v1",
   "vars": {
     "REPO": "(target repo name, auto-detected from --target dir basename)",
     "SCOPE": "@fuzefront",
-    "HUB": "izzywdev/FuzeFront",
+    "HUB": "FuzeOne/FuzeFront",
     "HUB_REF": "v1"
   },
   "managed": [

@@ -225,7 +225,7 @@ export async function provisionMachineIdentity(
 }
 
 // ---------------------------------------------------------------------------
-// S2S ServiceEndpoint grants (izzywdev/FuzeFront#648)
+// S2S ServiceEndpoint grants (FuzeOne/FuzeFront#648)
 // ---------------------------------------------------------------------------
 //
 // Wires a service account (an Authentik client_credentials client_id, see

@@ -5,7 +5,7 @@ description: Use once a feature's navigable HTML frames (design/frames/<feature>
 
 # design-frames-lifecycle
 
-**Canonical source of this skill:** `izzywdev/FuzeX`, `services/design-frames-service/skills/design-frames-lifecycle/SKILL.md`.
+**Canonical source of this skill:** `FuzeOne/FuzeX`, `services/design-frames-service/skills/design-frames-lifecycle/SKILL.md`.
 Consuming repos install a copy under their own `.claude/skills/design-frames-lifecycle/SKILL.md` (see
 "Installing this in a consuming repo" below) so their agents load it automatically.
 
@@ -36,7 +36,7 @@ content. Your repo's `design/frames/<feature>/` is always the one to edit.
    This skill starts only once you have a schema-valid manifest and its frame files on
    disk.
 2. **The client is already installed** in this repo at `scripts/design-frames-client.mjs`
-   (an installed copy of `izzywdev/FuzeX`'s `services/design-frames-service/client/` —
+   (an installed copy of `FuzeOne/FuzeX`'s `services/design-frames-service/client/` —
    re-sync it from there if the canonical version moves).
 3. **Configure**, once per environment:
    ```bash
@@ -47,7 +47,7 @@ content. Your repo's `design/frames/<feature>/` is always the one to edit.
    frame file the manifest references, pushes the manifest, and commits a fresh content
    stamp:
    ```bash
-   node scripts/design-frames-client.mjs sync <slug> design/frames/<slug> izzywdev/FuzeFront
+   node scripts/design-frames-client.mjs sync <slug> design/frames/<slug> FuzeOne/FuzeFront
    ```
    Re-run this **every time the local frames change** — it's a publish step, not a
    one-time migration. `<owner/repository>` becomes the manifest's `sourceRepo`, so one
@@ -55,7 +55,7 @@ content. Your repo's `design/frames/<feature>/` is always the one to edit.
    their slugs colliding in the UI.
    To onboard an existing repository catalogue in one run, use:
    ```bash
-   node scripts/design-frames-client.mjs sync-all design/frames izzywdev/FuzeFront
+   node scripts/design-frames-client.mjs sync-all design/frames FuzeOne/FuzeFront
    ```
    FuzeX groups all imported features under the source repository's app workspace,
    so they appear together in the FuzeX remote inside the FuzeFront portal.

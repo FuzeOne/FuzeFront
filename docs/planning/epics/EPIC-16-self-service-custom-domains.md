@@ -41,7 +41,7 @@ domain: Platform / DevOps
 ### ⚠️ AMENDED 2026-07-28 — `_fuzefront-verify` is dropped
 
 > FuzeInfra shipped the custom-hostname capability this epic was blocked on
-> (`izzywdev/FuzeInfra`, `docs/consuming-repos/CUSTOM_DOMAINS.md` §4.4). Its
+> (`FuzeOne/FuzeInfra`, `docs/consuming-repos/CUSTOM_DOMAINS.md` §4.4). Its
 > design supersedes S1 as originally written.
 >
 > **We no longer mint a `_fuzefront-verify.<domain>` TXT token, and we do not

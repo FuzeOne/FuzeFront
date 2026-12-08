@@ -48,7 +48,7 @@ Questions about membership and access are managed inside your organization, so o
 
 FuzeFront's issue tracker is the supported channel for bugs and requests:
 
-https://github.com/izzywdev/FuzeFront/issues
+https://github.com/FuzeOne/FuzeFront/issues
 
 Search existing issues first, then open a new one. A report is much easier to act on when it includes:
 
