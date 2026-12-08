@@ -77,8 +77,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         createdAt: z.ZodString;
         updatedAt: z.ZodString;
     }, "strip", z.ZodTypeAny, {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -99,8 +99,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
             forkedAt: string;
         } | null | undefined;
     }, {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -136,8 +136,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     };
     listKey: string;
     list: {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -173,8 +173,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     };
     listKey: string;
     list: {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -210,8 +210,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     };
     listKey: string;
     list: {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -247,8 +247,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     };
     listKey: string;
     list: {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";

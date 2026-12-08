@@ -192,8 +192,8 @@ export declare const slListSnapshotV1: z.ZodObject<{
     createdAt: z.ZodString;
     updatedAt: z.ZodString;
 }, "strip", z.ZodTypeAny, {
-    key: string;
     status: "active" | "archived";
+    key: string;
     name: string;
     listId: string;
     sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -214,8 +214,8 @@ export declare const slListSnapshotV1: z.ZodObject<{
         forkedAt: string;
     } | null | undefined;
 }, {
-    key: string;
     status: "active" | "archived";
+    key: string;
     name: string;
     listId: string;
     sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -785,11 +785,11 @@ export declare const slSeedPackRefV1: z.ZodObject<{
     key: z.ZodString;
     version: z.ZodNumber;
 }, "strip", z.ZodTypeAny, {
-    key: string;
     version: number;
+    key: string;
 }, {
-    key: string;
     version: number;
+    key: string;
 }>;
 /** Fields shared by seed.completed and seed.failed. */
 export declare const slSeedOutcomeBaseV1: z.ZodObject<{
@@ -814,11 +814,11 @@ export declare const slSeedOutcomeBaseV1: z.ZodObject<{
         key: z.ZodString;
         version: z.ZodNumber;
     }, "strip", z.ZodTypeAny, {
-        key: string;
         version: number;
+        key: string;
     }, {
-        key: string;
         version: number;
+        key: string;
     }>;
     trigger: z.ZodEnum<["org-created", "app-installed", "app-upgraded", "backfill", "manual"]>;
 }, "strip", z.ZodTypeAny, {
@@ -831,8 +831,8 @@ export declare const slSeedOutcomeBaseV1: z.ZodObject<{
     requestId: string | null;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     userId?: string | undefined;
@@ -846,8 +846,8 @@ export declare const slSeedOutcomeBaseV1: z.ZodObject<{
     requestId: string | null;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     userId?: string | undefined;

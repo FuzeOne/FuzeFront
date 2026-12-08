@@ -301,13 +301,13 @@ describe('verify/email routes — error mapping', () => {
     const a = app()
     const statuses: number[] = []
     for (let i = 0; i < 4; i++) {
-      statuses.push((await request(a).post('/v1/security/verify/email/start').send({ email: 'a@b.co' })).status)
+      statuses.push((await request(a).post('/v1/security/verify/email/start').send({ email: 'a@example.com' })).status)
     }
     expect(statuses).toEqual([202, 202, 202, 202])
     expect(routeProvider.startEmailVerification).toHaveBeenCalledTimes(2) // cap=2, rest throttled
     const reset: number[] = []
     for (let i = 0; i < 4; i++) {
-      reset.push((await request(a).post('/v1/security/session/password/reset-request').send({ email: 'a@b.co' })).status)
+      reset.push((await request(a).post('/v1/security/session/password/reset-request').send({ email: 'a@example.com' })).status)
     }
     expect(reset).toEqual([202, 202, 202, 202])
     expect(routeProvider.requestPasswordReset).toHaveBeenCalledTimes(2)

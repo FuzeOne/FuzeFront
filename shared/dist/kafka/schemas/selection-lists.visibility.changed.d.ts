@@ -87,8 +87,8 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
         createdAt: z.ZodString;
         updatedAt: z.ZodString;
     }, "strip", z.ZodTypeAny, {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -109,8 +109,8 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
             forkedAt: string;
         } | null | undefined;
     }, {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -149,8 +149,8 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     };
     listKey: string;
     list: {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -188,8 +188,8 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     };
     listKey: string;
     list: {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -227,8 +227,8 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     };
     listKey: string;
     list: {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
@@ -266,8 +266,8 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     };
     listKey: string;
     list: {
-        key: string;
         status: "active" | "archived";
+        key: string;
         name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
