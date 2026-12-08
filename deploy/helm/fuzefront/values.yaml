@@ -494,12 +494,12 @@ mcp:
   replicas: 1
   port: 8081
   image:
-    repository: ghcr.io/izzywdev/fuze-mcp-gateway
+    repository: ghcr.io/fuzeone/fuze-mcp-gateway
     # Published by .github/workflows/mcp-gateway-image.yml. Verified present in
     # GHCR (digest sha256:442078552b16112f007323085a28bdc17c1eb67b0c7eec37cd670f094352c3de).
     # `0.1.0` was NEVER published despite several charts referencing it — do not
     # reintroduce it.
-    tag: "1abe510f5981"
+    tag: "cfa4b4a8918c"
     pullPolicy: IfNotPresent
   # Empty = derive from the in-cluster applications-service Service, INCLUDING
   # the /api/v1/app-registry prefix the contract's `servers` entry declares.
@@ -1134,10 +1134,10 @@ selectionListsMcp:
   replicas: 1
   port: 8082
   image:
-    repository: ghcr.io/izzywdev/fuze-mcp-gateway
+    repository: ghcr.io/fuzeone/fuze-mcp-gateway
     # Same image as the app-registry MCP gateway. Version must be kept in sync
     # with mcp.image.tag above whenever the gateway image is bumped.
-    tag: "12cb4f787248"
+    tag: "cfa4b4a8918c"
     pullPolicy: IfNotPresent
   resources:
     requests:
@@ -1161,9 +1161,9 @@ configMcp:
   replicas: 1
   port: 8083
   image:
-    repository: ghcr.io/izzywdev/fuze-mcp-gateway
+    repository: ghcr.io/fuzeone/fuze-mcp-gateway
     # Same image as the app-registry gateway; keep in sync with mcp.image.tag.
-    tag: "1abe510f5981"
+    tag: "cfa4b4a8918c"
     pullPolicy: IfNotPresent
   resources:
     requests:
