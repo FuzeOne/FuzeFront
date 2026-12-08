@@ -1,10 +1,10 @@
 import { z } from 'zod';
 /** `selection-lists.item.archived` — hidden from pickers; still resolves for stored references. */
 export declare const selectionListsItemArchivedSchemaV1: z.ZodEffects<z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     listId: z.ZodString;
     listRevision: z.ZodNumber;
-    eventId: z.ZodString;
     actor: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"user">;
         userId: z.ZodString;
@@ -55,8 +55,8 @@ export declare const selectionListsItemArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         createdAt: z.ZodString;
         updatedAt: z.ZodString;
     }, "strip", z.ZodTypeAny, {
-        status: "active" | "archived";
         code: string;
+        status: "active" | "archived";
         description: string | null;
         seed: {
             source: string;
@@ -71,8 +71,8 @@ export declare const selectionListsItemArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         sortOrder: number;
         originItemId?: string | null | undefined;
     }, {
-        status: "active" | "archived";
         code: string;
+        status: "active" | "archived";
         description: string | null;
         seed: {
             source: string;
@@ -88,10 +88,10 @@ export declare const selectionListsItemArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         originItemId?: string | null | undefined;
     }>;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -102,8 +102,8 @@ export declare const selectionListsItemArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     };
     listKey: string;
     item: {
-        status: "active" | "archived";
         code: string;
+        status: "active" | "archived";
         description: string | null;
         seed: {
             source: string;
@@ -119,10 +119,10 @@ export declare const selectionListsItemArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         originItemId?: string | null | undefined;
     };
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -133,8 +133,8 @@ export declare const selectionListsItemArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     };
     listKey: string;
     item: {
-        status: "active" | "archived";
         code: string;
+        status: "active" | "archived";
         description: string | null;
         seed: {
             source: string;
@@ -150,10 +150,10 @@ export declare const selectionListsItemArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         originItemId?: string | null | undefined;
     };
 }>, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -164,8 +164,8 @@ export declare const selectionListsItemArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     };
     listKey: string;
     item: {
-        status: "active" | "archived";
         code: string;
+        status: "active" | "archived";
         description: string | null;
         seed: {
             source: string;
@@ -181,10 +181,10 @@ export declare const selectionListsItemArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         originItemId?: string | null | undefined;
     };
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -195,8 +195,8 @@ export declare const selectionListsItemArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     };
     listKey: string;
     item: {
-        status: "active" | "archived";
         code: string;
+        status: "active" | "archived";
         description: string | null;
         seed: {
             source: string;

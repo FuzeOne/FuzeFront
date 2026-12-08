@@ -94,7 +94,7 @@ drawer, bottom nav or sheet in feature code.
 | Core | `Avatar`, `Badge`, `BlockHeading`, `Button`, `Caption`, `CardTitle`, `ExternalLink`, `GradientText`, `GroupLabel`, `IconButton`, `IconTile`, `InlineLink`, `SectionIcon`, `Subheading`, `SubsectionHeading`, `Text`, `TextLink` |
 | Data | `DataTable`, `QrCode`, `SortableList`, `StatCard`, `StatGroup` |
 | Feedback | `Alert`, `EmptyState`, `ProgressMeter`, `Rating`, `Skeleton`, `Spinner`, `StatusCallout`, `StatusPill`, `Stepper`, `StrengthMeter`, `Toast` |
-| Forms | `CodeField`, `FieldLabel`, `FieldStatus`, `FileDropZone`, `InlineValidatedInput`, `Input`, `OtpInput`, `PasswordChecklist`, `PasswordStrengthMeter`, `PhoneNumberInput`, `RadioCardGroup`, `SearchField`, `SegmentedControl`, `Select`, `Textarea`, `Toggle`, `TurnstileContainer` |
+| Forms | `CodeField`, `FieldLabel`, `FieldStatus`, `FileDropZone`, `InlineValidatedInput`, `Input`, `OtpInput`, `PasswordChecklist`, `PasswordStrengthMeter`, `PhoneNumberInput`, `RadioCardGroup`, `SearchField`, `SegmentedControl`, `Select`, `Textarea`, `TextareaWithCounter`, `Toggle`, `TurnstileContainer` |
 | Launcher | `AppCard`, `AppTile`, `HealthDot`, `IntegrationBadge` |
 | Layout | `AuthCard`, `BulletList`, `Center`, `CenteredCard`, `Container`, `CtaBand`, `CtaHeading`, `Eyebrow`, `HeroBand`, `HeroContent`, `HeroHeading`, `HeroLead`, `HeroPatternOverlay`, `HeroSection`, `IconListItem`, `InfoRow`, `InverseHeading`, `Lead`, `ListStack`, `PageHeroBand`, `PageHeroTitle`, `PageSection`, `PageShell`, `Panel`, `ResponsiveGrid`, `Section`, `SectionHead`, `SectionIntro`, `SectionLede`, `SectionTitle`, `Stack`, `Wrap` |
 | Mobile | `BottomNav`, `BottomSheet`, `Drawer` |

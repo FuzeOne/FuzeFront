@@ -35,7 +35,9 @@ const router = express.Router()
 // barrier. Same helper/convention as src/middleware/auth.ts and src/utils/permit/*.
 // NOTE: the caller's Authorization header is forwarded but deliberately never
 // logged.
-const oneLine = (v: unknown) => String(v).replace(/\r/g, ' ').replace(/\n/g, ' ')
+// JSON.stringify: the only barrier js/log-injection accepts, and it escapes all
+// control characters. See the note on `oneLine` in backend/src/middleware/auth.ts.
+const oneLine = (v: unknown) => JSON.stringify(String(v)).slice(1, -1)
 
 // Cluster-internal base URL of the applications-service. Overridable via env so
 // the same code works locally (compose / port-forward) and in-cluster.

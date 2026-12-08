@@ -718,26 +718,43 @@ flags:
     type: release
     default: false
     description: >
-      Gates the Org invitations v2 UI (FFRNT-309, epic FFRNT-304,
-      design/frames/org-invitations-v2/**): the Members-tab invite dialog
-      (invitee kind · email/WhatsApp channel · role · employee/customer member
-      type), the cursor-paginated pending-invitations panel, the accept -> sign
-      up -> auto-bind page (incl. Facebook sign-up), and the root-org customer
-      invite surface (`/root/customers`). Flag OFF => the v1 invite modal,
-      v1 pending list and v1 accept page render unchanged. UI ships dark and
-      releases together with the backend toggle for the v2 invitation endpoints.
-    owner: frontend-engineer (identity, FFRNT-309)
+      Gates Org invitations v2 end to end (epic FFRNT-304), server AND UI
+      under one key so they release together.
+      SERVER (FFRNT-307, contract packages/security/openapi.yaml 0.10.2): the
+      contract-shaped invitation endpoints (InviteeRef + memberType + channel,
+      cursor-paginated list, 204 revoke) on /api/organizations/:id/invitations*
+      and POST /:id/members, the public masked resolve + auth-optional accept
+      with the single-use bindToken (202), the signup-time external-invitee
+      bind (POST /api/v1/security/signup bindToken), and the
+      identity.invitation.{created,accepted} outbox events.
+      UI (FFRNT-309, design/frames/org-invitations-v2/**): the Members-tab
+      invite dialog (invitee kind · email/WhatsApp channel · role ·
+      employee/customer member type), the cursor-paginated pending-invitations
+      panel, the accept -> sign up -> auto-bind page (incl. Facebook sign-up),
+      and the root-org customer invite surface (`/root/customers`).
+      Flag OFF => the legacy { email, role } invitation behavior and the v1
+      invite modal, pending list and accept page are unchanged. Rollout
+      convenience only: real authorization (org owner/admin; root-org OWNER for
+      customer invites; accepting identity must match the invited channel
+      identity) is enforced on every request and never depends on this flag.
+    owner: backend-engineer (identity, FFRNT-307) + frontend-engineer (identity, FFRNT-309)
     removal_criterion: >
-      Delete once org invitations v2 is at 100% rollout and stable, the v1
-      invite modal / v1 pending list / v1 AcceptInvitePage branch are removed,
-      and the flag-OFF path is no longer exercised in prod.
+      Delete once org-invitations v2 is rolled out to 100%, the invitations UI
+      no longer sends the legacy { email } body, and the flag-OFF (legacy) path
+      is no longer exercised in prod; then remove the legacy branches in
+      routes/organizations.ts, routes/invitations.ts, the v1 invite modal /
+      v1 pending list / v1 AcceptInvitePage branch, and drop the flag checks.
     gates:
+      - "/api/organizations/:id/invitations* and POST /:id/members (backend/security/src/routes/organizationInvitationsV2.ts)"
+      - "GET/POST /api/invitations/:token[/accept] (backend/security/src/routes/invitations.ts)"
+      - "POST /api/v1/security/signup bindToken redemption (backend/security/src/routes/security.ts)"
       - "IdentityPage (OrganizationDetailPage / OrganizationPage) invite dialog + pending panel"
       - "AcceptInvitePage v2 path (/invitations/:token)"
       - "/root/customers RootCustomersPage"
     web_exposed: true
-    jira: FFRNT-309
+    jira: FFRNT-307
     epic: FFRNT-304
+    story: ~
 
   - key: fuzefront.identity.employee-console
     type: release

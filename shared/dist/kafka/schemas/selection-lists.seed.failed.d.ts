@@ -22,6 +22,7 @@ import { z } from 'zod';
 export declare const SELECTION_LIST_SEED_FAILURE_REASONS: readonly ["SCOPE_UNSUPPORTED", "SEEDING_DISABLED", "ATTESTATION_INVALID", "SOURCE_NOT_ALLOWED", "NAMESPACE_VIOLATION", "LIMIT_EXCEEDED", "QUOTA_EXCEEDED", "KEY_CONFLICT", "PACK_CONTENT_MISMATCH", "ORG_UNKNOWN", "ORG_INACTIVE", "VALIDATION_ERROR", "INTERNAL_ERROR"];
 /** `selection-lists.seed.failed` — the request was rejected; nothing was written. Never echoes the attestation. */
 export declare const selectionListsSeedFailedSchemaV1: z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     userId: z.ZodOptional<z.ZodString>;
     source: z.ZodObject<{
@@ -34,18 +35,17 @@ export declare const selectionListsSeedFailedSchemaV1: z.ZodObject<{
         app: string;
         service: string;
     }>;
-    eventId: z.ZodString;
     requestId: z.ZodNullable<z.ZodString>;
     scope: z.ZodEnum<["org", "user"]>;
     pack: z.ZodObject<{
         key: z.ZodString;
         version: z.ZodNumber;
     }, "strip", z.ZodTypeAny, {
-        key: string;
         version: number;
+        key: string;
     }, {
-        key: string;
         version: number;
+        key: string;
     }>;
     trigger: z.ZodEnum<["org-created", "app-installed", "app-upgraded", "backfill", "manual"]>;
     reason: z.ZodEnum<["SCOPE_UNSUPPORTED", "SEEDING_DISABLED", "ATTESTATION_INVALID", "SOURCE_NOT_ALLOWED", "NAMESPACE_VIOLATION", "LIMIT_EXCEEDED", "QUOTA_EXCEEDED", "KEY_CONFLICT", "PACK_CONTENT_MISMATCH", "ORG_UNKNOWN", "ORG_INACTIVE", "VALIDATION_ERROR", "INTERNAL_ERROR"]>;
@@ -79,6 +79,7 @@ export declare const selectionListsSeedFailedSchemaV1: z.ZodObject<{
         requested?: number | undefined;
     }>, "many">;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     message: string;
     organizationId: string;
     reason: "SCOPE_UNSUPPORTED" | "SEEDING_DISABLED" | "ATTESTATION_INVALID" | "SOURCE_NOT_ALLOWED" | "NAMESPACE_VIOLATION" | "LIMIT_EXCEEDED" | "QUOTA_EXCEEDED" | "KEY_CONFLICT" | "PACK_CONTENT_MISMATCH" | "ORG_UNKNOWN" | "ORG_INACTIVE" | "VALIDATION_ERROR" | "INTERNAL_ERROR";
@@ -86,12 +87,11 @@ export declare const selectionListsSeedFailedSchemaV1: z.ZodObject<{
         app: string;
         service: string;
     };
-    eventId: string;
     requestId: string | null;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     retryable: boolean;
@@ -106,6 +106,7 @@ export declare const selectionListsSeedFailedSchemaV1: z.ZodObject<{
     }[];
     userId?: string | undefined;
 }, {
+    eventId: string;
     message: string;
     organizationId: string;
     reason: "SCOPE_UNSUPPORTED" | "SEEDING_DISABLED" | "ATTESTATION_INVALID" | "SOURCE_NOT_ALLOWED" | "NAMESPACE_VIOLATION" | "LIMIT_EXCEEDED" | "QUOTA_EXCEEDED" | "KEY_CONFLICT" | "PACK_CONTENT_MISMATCH" | "ORG_UNKNOWN" | "ORG_INACTIVE" | "VALIDATION_ERROR" | "INTERNAL_ERROR";
@@ -113,12 +114,11 @@ export declare const selectionListsSeedFailedSchemaV1: z.ZodObject<{
         app: string;
         service: string;
     };
-    eventId: string;
     requestId: string | null;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     retryable: boolean;

@@ -21,9 +21,13 @@ import { permitSchema, MEMBERSHIP_ROLE_RANK } from '../permit/schema'
 import { EMPLOYEE_ROLE_CATALOG_ENTRY, resolveEmployeeStatus } from '../services/employeeRole'
 import { isEmployeeConsoleEnabled } from '../utils/employeeFlag'
 import { isMemberDirectoryEnabled } from '../utils/memberDirectoryFlag'
+import { isInviteV2Enabled } from '../utils/inviteV2Flag'
+import * as inviteV2 from './organizationInvitationsV2'
 import { ROOT_ORG_ID } from '../migrations/014_seed_root_platform_organization'
 import { assertTenantMatches, sessionTenantId } from '../middleware/tenant-context'
 import { mintOrgSessionToken, OrgSessionError } from '../services/orgSessionToken'
+import { applyOrgListVisibility, viewerSeesRootOrg } from '../services/orgListVisibility'
+import { isOrgListDirectOnlyEnabled } from '../utils/orgListDirectOnlyFlag'
 
 const router = express.Router()
 
@@ -399,20 +403,22 @@ router.get('/', authenticateToken, async (req: any, res) => {
           [req.user.id, ...rankRoles]
         )
       )
-      .where(function () {
-        // A user sees orgs they are an active member of, plus the single
-        // canonical platform root (every user has a baseline membership there,
-        // but new users may not yet — so keep it visible by id). Scoping to
-        // ROOT_ORG_ID, not type='platform', stops any other/legacy platform org
-        // leaking into every user's switcher as a phantom "Guest" tile.
-        this.whereExists(function () {
-          this.select(db.raw('1'))
-            .from('organization_memberships as om2')
-            .whereRaw('om2.organization_id = organizations.id')
-            .andWhere('om2.user_id', req.user.id)
-            .andWhere('om2.status', 'active')
-        }).orWhere('organizations.id', ROOT_ORG_ID)
-      })
+
+    // Visibility (owner decision, 2026-10-26): show ONLY orgs where the caller
+    // holds a DIRECT active membership. The root org is hidden from everyone but
+    // platform staff (root-membership gave every user a baseline `member` row
+    // there), and ancestors the caller is not a direct member of are never
+    // pulled in. See services/orgListVisibility.ts. Kill-switch default ON; OFF
+    // restores the previous list (direct memberships + root by id).
+    const directOnly = await isOrgListDirectOnlyEnabled({ userId: req.user.id })
+    const seesRoot = directOnly
+      ? await viewerSeesRootOrg({ userId: req.user.id, roles: req.user.roles })
+      : true
+    logger.debug(
+      { userId: req.user.id, directOnly, seesRoot },
+      'org-list: visibility resolved'
+    )
+    applyOrgListVisibility(query, { userId: req.user.id, seesRoot })
 
     // Apply filters
     if (type) {
@@ -796,6 +802,10 @@ router.delete(
 
 // GET /api/organizations/:id/invitations — list pending invitations
 router.get('/:id/invitations', authenticateToken, async (req: any, res) => {
+  // FFRNT-307: Org invitations v2 (contract-shaped) behind the release flag, default OFF.
+  if (await isInviteV2Enabled({ userId: req.user?.id, organizationId: req.params.id })) {
+    return inviteV2.listHandler(req, res)
+  }
   try {
     const { id } = req.params
 
@@ -821,6 +831,10 @@ router.get('/:id/invitations', authenticateToken, async (req: any, res) => {
 
 // POST /api/organizations/:id/invitations — create invitation
 router.post('/:id/invitations', authenticateToken, async (req: any, res) => {
+  // FFRNT-307: Org invitations v2 (contract-shaped) behind the release flag, default OFF.
+  if (await isInviteV2Enabled({ userId: req.user?.id, organizationId: req.params.id })) {
+    return inviteV2.createHandler(req, res)
+  }
   try {
     const { id } = req.params
     const { email, role = 'member' } = req.body
@@ -908,6 +922,10 @@ router.post('/:id/invitations', authenticateToken, async (req: any, res) => {
 // NOTE: must be registered BEFORE /:id/invitations/:invitationId routes to avoid
 // "bulk" being treated as an invitationId.
 router.post('/:id/invitations/bulk', authenticateToken, async (req: any, res) => {
+  // FFRNT-307: Org invitations v2 (contract-shaped) behind the release flag, default OFF.
+  if (await isInviteV2Enabled({ userId: req.user?.id, organizationId: req.params.id })) {
+    return inviteV2.bulkHandler(req, res)
+  }
   try {
     const { id } = req.params
     const { emails, role = 'member' } = req.body
@@ -1000,6 +1018,10 @@ router.post('/:id/invitations/bulk', authenticateToken, async (req: any, res) =>
 
 // POST /api/organizations/:id/invitations/:invitationId/resend — resend email
 router.post('/:id/invitations/:invitationId/resend', authenticateToken, async (req: any, res) => {
+  // FFRNT-307: Org invitations v2 (contract-shaped) behind the release flag, default OFF.
+  if (await isInviteV2Enabled({ userId: req.user?.id, organizationId: req.params.id })) {
+    return inviteV2.resendHandler(req, res)
+  }
   try {
     const { id, invitationId } = req.params
 
@@ -1059,6 +1081,10 @@ router.post('/:id/invitations/:invitationId/resend', authenticateToken, async (r
 
 // DELETE /api/organizations/:id/invitations/:invitationId — revoke
 router.delete('/:id/invitations/:invitationId', authenticateToken, async (req: any, res) => {
+  // FFRNT-307: Org invitations v2 (contract-shaped) behind the release flag, default OFF.
+  if (await isInviteV2Enabled({ userId: req.user?.id, organizationId: req.params.id })) {
+    return inviteV2.revokeHandler(req, res)
+  }
   try {
     const { id, invitationId } = req.params
 
@@ -1566,6 +1592,10 @@ router.get('/:id/directory', authenticateToken, async (req: any, res) => {
 // POST /api/organizations/:id/members — invite a single member (legacy path)
 // Creates a pending invitation row, identical to POST /:id/invitations.
 router.post('/:id/members', authenticateToken, async (req: any, res) => {
+  // FFRNT-307: Org invitations v2 (contract-shaped) behind the release flag, default OFF.
+  if (await isInviteV2Enabled({ userId: req.user?.id, organizationId: req.params.id })) {
+    return inviteV2.addMemberHandler(req, res)
+  }
   try {
     const { id } = req.params
     const { email, role = 'member' } = req.body

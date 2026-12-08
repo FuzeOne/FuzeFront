@@ -22,6 +22,7 @@ export declare const ENTITY_PREFIXES: {
     readonly namespace: "cns";
     readonly keyDefinition: "ckd";
     readonly configHistory: "cvh";
+    readonly event: "evt";
 };
 export type EntityType = keyof typeof ENTITY_PREFIXES;
 export type EntityPrefix = (typeof ENTITY_PREFIXES)[EntityType];
