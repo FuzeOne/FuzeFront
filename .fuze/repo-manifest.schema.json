@@ -370,7 +370,7 @@
               },
               "image": {
                 "type": "string",
-                "description": "Shared gateway image, e.g. 'ghcr.io/izzywdev/fuze-mcp-gateway'."
+                "description": "Shared gateway image, e.g. 'ghcr.io/fuzeone/fuze-mcp-gateway'."
               },
               "implementation": {
                 "type": "string"
