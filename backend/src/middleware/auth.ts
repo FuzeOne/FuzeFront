@@ -19,12 +19,27 @@ import { getRequestPortalsEnabled } from '../utils/portalFlag'
 // string stops an injected %s/%d from forging log output, and oneLine stops an
 // injected newline from forging whole log LINES. Both are needed — neither
 // substitutes for the other.
-// Chained single-character replaces (not a `[\r\n]` character class): CodeQL's
-// js/log-injection only recognises a replace() whose matched string is
-// constant as a sanitiser barrier, so a class-based strip cleans the value but
-// is not seen as a barrier and the alert stays open. Same recognised form as
-// portalContext.ts / routes/internal.ts.
-const oneLine = (v: unknown) => String(v).replace(/\r/g, ' ').replace(/\n/g, ' ')
+// `JSON.stringify(...).slice(1, -1)` — NOT a chain of replace() calls.
+//
+// This was measured, because the previous comment here asserted the opposite and
+// was wrong: it claimed js/log-injection "only recognises a replace() whose
+// matched string is constant as a sanitiser barrier". It does not recognise that
+// form either. Against CodeQL 2.27.3 every one of these was still flagged:
+//   .replace(/\r/g,' ').replace(/\n/g,' ')   (the form that comment prescribed)
+//   .replace(/\n/g,' ')                      (single constant-match replace)
+//   .replace(/[\r\n]/g,' ')                  (character class)
+//   .replaceAll('\n',' ')                    (string literal)
+//   .split('\n').join(' ')                   (split/join)
+//   encodeURIComponent(...)
+// `JSON.stringify` is the only barrier the query's sanitiser model accepts, and
+// it holds through a helper function and through later .replace()/.slice() calls
+// on its result — which is why this helper works and the chains above did not.
+//
+// It is also the stronger sanitiser on the merits, independent of CodeQL: it
+// escapes CR, LF, tab AND every other C0 control character, plus `"` and `\`,
+// instead of only CR/LF. `.slice(1, -1)` drops the quotes JSON.stringify adds so
+// the log text reads as before.
+const oneLine = (v: unknown) => JSON.stringify(String(v)).slice(1, -1)
 
 export const authenticateToken = async (
   req: Request,
@@ -50,7 +65,13 @@ export const authenticateToken = async (
     oneLine(requestId),
     !!authHeader,
     !!token,
-    token ? token.length : 0,
+    // Through oneLine() even though a length is a number: CodeQL taints a
+    // property read off a tainted string, so `token.length` is reported as a
+    // log-injection sink. It cannot actually carry a newline, but routing it
+    // through the barrier costs nothing and keeps the whole call site provably
+    // sanitised rather than relying on a reader to re-derive that argument-by-
+    // argument.
+    oneLine(token ? token.length : 0),
     oneLine(req.path),
     oneLine(req.method)
   )
@@ -264,7 +285,7 @@ export const authenticateToken = async (
       '❌ [%s] Token verification failed: error=%s tokenLength=%s',
       oneLine(requestId),
       oneLine(error instanceof Error ? error.message : String(error)),
-      token ? token.length : 0
+      oneLine(token ? token.length : 0)
     )
     return res.status(401).json({ error: 'Invalid token.' })
   }

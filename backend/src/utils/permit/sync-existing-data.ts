@@ -15,7 +15,11 @@ import { describePermitError } from './describe-error'
 // after trying that) — `encodeURIComponent` is the remediation CodeQL's own
 // query-help documents, and is a no-op for the UUID values actually passed
 // through it here.
-const oneLine = (v: unknown) => encodeURIComponent(String(v))
+// JSON.stringify, not encodeURIComponent: CodeQL's js/log-injection does not
+// accept encodeURIComponent as a sanitiser barrier (measured on 2.27.3),
+// and JSON.stringify keeps the value readable instead of percent-encoding
+// every separator. See `oneLine` in backend/src/middleware/auth.ts.
+const oneLine = (v: unknown) => JSON.stringify(String(v)).slice(1, -1)
 
 /**
  * Syncs all existing database data to Permit.io
