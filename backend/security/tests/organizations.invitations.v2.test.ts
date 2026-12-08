@@ -50,14 +50,15 @@ jest.mock('../src/utils/permit/role-assignment', () => ({
 jest.mock('../src/utils/employeeFlag', () => ({ isEmployeeConsoleEnabled: jest.fn().mockResolvedValue(false) }))
 jest.mock('../src/utils/memberDirectoryFlag', () => ({ isMemberDirectoryEnabled: jest.fn().mockResolvedValue(false) }))
 jest.mock('../src/utils/inviteV2Flag', () => ({ isInviteV2Enabled: jest.fn() }))
-jest.mock('../src/identity/flags', () => ({ isPrefixedIdsEnabled: jest.fn().mockResolvedValue(false) }))
 
 import { enqueueEvent } from '@fuzefront/core'
 import { identityInvitationCreatedSchemaV1, TOPICS } from '@fuzefront/shared/kafka'
 import { defaultEventPublisher } from '../src/services/eventPublisher'
 import { isInviteV2Enabled } from '../src/utils/inviteV2Flag'
-import { isPrefixedIdsEnabled } from '../src/identity/flags'
 import organizationsRouter from '../src/routes/organizations'
+import { fromUuid } from '@izzywdev/fuzefront-identity'
+const wireOf = (t: 'organization' | 'user' | 'invitation', id: string) => fromUuid(t, id)
+
 import { fakeDb, outbox, ROOT } from './helpers/fakeDb'
 
 const flag = isInviteV2Enabled as jest.Mock
@@ -113,7 +114,6 @@ beforeEach(() => {
   jest.clearAllMocks()
   seed()
   flag.mockResolvedValue(true)
-  ;(isPrefixedIdsEnabled as jest.Mock).mockResolvedValue(false)
 })
 
 describe('flag OFF — legacy behavior is untouched', () => {
@@ -145,13 +145,13 @@ describe('flag ON — POST /:id/invitations', () => {
     const res = await post({ invitee: extEmail('New@Example.com'), role: 'viewer', memberType: 'customer' })
     expect(res.status).toBe(201)
     expect(res.body).toMatchObject({
-      organizationId: ORG_A,
+      organizationId: wireOf('organization', ORG_A),
       invitee: { kind: 'external', channel: 'email', email: 'new@example.com' },
       channel: 'email',
       role: 'viewer',
       memberType: 'customer',
       status: 'pending',
-      invitedByUserId: U_OWNER,
+      invitedByUserId: wireOf('user', U_OWNER),
     })
     expect(res.body).not.toHaveProperty('token')
     expect(res.body).not.toHaveProperty('bindToken')
@@ -159,7 +159,7 @@ describe('flag ON — POST /:id/invitations', () => {
 
     expect(invs()).toHaveLength(1)
     expect(invs()[0]).toMatchObject({ member_type: 'customer', channel: 'email', email: 'new@example.com', status: 'pending' })
-    expect(invs()[0].id).toBe(res.body.id) // server-minted
+    expect(wireOf('invitation', invs()[0].id)).toBe(res.body.id) // server-minted
 
     const ev = outbox(TOPICS.IDENTITY_INVITATION_CREATED)
     expect(ev).toHaveLength(1)
@@ -184,7 +184,7 @@ describe('flag ON — POST /:id/invitations', () => {
   it('creates an invite for an existing account (kind: account) by typed userId', async () => {
     const res = await post({ invitee: { kind: 'account', userId: U_EXT }, memberType: 'employee' })
     expect(res.status).toBe(201)
-    expect(res.body.invitee).toEqual({ kind: 'account', userId: U_EXT })
+    expect(res.body.invitee).toEqual({ kind: 'account', userId: wireOf('user', U_EXT) })
     expect(invs()[0]).toMatchObject({ invitee_user_id: U_EXT, email: 'ext@example.com', channel: 'email' })
     expect(identityInvitationCreatedSchemaV1.parse(outbox(TOPICS.IDENTITY_INVITATION_CREATED)[0].payload).inviteeUserId).toBe(U_EXT)
   })
@@ -259,7 +259,7 @@ describe('flag ON — POST /:id/invitations', () => {
     it('the ROOT owner can invite an external identity as customer', async () => {
       const res = await post({ invitee: extEmail('cust@example.com'), role: 'member', memberType: 'customer' }, U_OWNER, ROOT)
       expect(res.status).toBe(201)
-      expect(res.body).toMatchObject({ organizationId: ROOT, memberType: 'customer' })
+      expect(res.body).toMatchObject({ organizationId: wireOf('organization', ROOT), memberType: 'customer' })
     })
 
     it('a ROOT ADMIN (not owner) can NOT invite customers into root', async () => {
@@ -388,7 +388,7 @@ describe('flag ON — GET /:id/invitations (cursor pagination)', () => {
     expect(res.status).toBe(200)
     expect(Array.isArray(res.body.items)).toBe(true)
     expect(res.body.page).toEqual({ nextCursor: null, hasMore: false })
-    expect(res.body.items[0]).toMatchObject({ organizationId: ORG_A, channel: 'email', memberType: 'employee' })
+    expect(res.body.items[0]).toMatchObject({ organizationId: wireOf('organization', ORG_A), channel: 'email', memberType: 'employee' })
     expect(res.body.items[0]).not.toHaveProperty('token')
   })
 
@@ -520,9 +520,8 @@ describe('flag ON — POST /:id/members (legacy path, v2 behavior)', () => {
   })
 })
 
-describe('prefixed-ids flag ON — wire ids', () => {
+describe('wire ids (TypeID form is unconditional)', () => {
   it('renders TypeIDs and accepts a prefixed org id in the path', async () => {
-    ;(isPrefixedIdsEnabled as jest.Mock).mockResolvedValue(true)
     const { fromUuid } = require('@izzywdev/fuzefront-identity')
     const orgWire = fromUuid('organization', ORG_A)
     const res = await request(appAs(U_OWNER))

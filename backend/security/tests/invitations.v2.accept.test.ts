@@ -25,7 +25,6 @@ jest.mock('../src/utils/permit/role-assignment', () => ({
   assignOrganizationRole: jest.fn().mockResolvedValue(true),
 }))
 jest.mock('../src/utils/inviteV2Flag', () => ({ isInviteV2Enabled: jest.fn() }))
-jest.mock('../src/identity/flags', () => ({ isPrefixedIdsEnabled: jest.fn().mockResolvedValue(false) }))
 
 import {
   identityInvitationAcceptedSchemaV1,
@@ -33,8 +32,10 @@ import {
 } from '@fuzefront/shared/kafka'
 import { assignOrganizationRole } from '../src/utils/permit/role-assignment'
 import { isInviteV2Enabled } from '../src/utils/inviteV2Flag'
-import { isPrefixedIdsEnabled } from '../src/identity/flags'
 import invitationsRouter from '../src/routes/invitations'
+import { fromUuid } from '@izzywdev/fuzefront-identity'
+const wireOf = (t: 'organization' | 'user' | 'invitation', id: string) => fromUuid(t, id)
+
 import { hashBindToken, redeemBindToken } from '../src/services/invitationsV2'
 import { fakeDb, outbox, ROOT } from './helpers/fakeDb'
 
@@ -106,7 +107,7 @@ describe('GET /:token (resolve)', () => {
     const res = await request(appAs(null)).get(`/api/invitations/${TOKEN}`)
     expect(res.status).toBe(200)
     expect(res.body.invitation).toMatchObject({
-      id: INV_ID,
+      id: wireOf('invitation', INV_ID),
       maskedContact: 'n***@example.com',
       channel: 'email',
       role: 'viewer',
@@ -114,7 +115,7 @@ describe('GET /:token (resolve)', () => {
       status: 'pending',
     })
     expect(JSON.stringify(res.body)).not.toContain('new@example.com')
-    expect(res.body.organization).toMatchObject({ id: ORG_A, name: 'Portal A', slug: 'portal-a' })
+    expect(res.body.organization).toMatchObject({ id: wireOf('organization', ORG_A), name: 'Portal A', slug: 'portal-a' })
   })
 
   it('flag ON: WhatsApp contact is masked to country lead + last 4', async () => {
@@ -200,7 +201,7 @@ describe('POST /:token/accept — authenticated (200 bound)', () => {
   it('binds the membership with the invited role AND memberType, emits both events', async () => {
     const res = await accept(U_NEW)
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ action: 'bound', organizationId: ORG_A, userId: U_NEW, role: 'viewer', memberType: 'customer' })
+    expect(res.body).toEqual({ action: 'bound', organizationId: wireOf('organization', ORG_A), userId: wireOf('user', U_NEW), role: 'viewer', memberType: 'customer' })
 
     const m = memberships(U_NEW, ORG_A)
     expect(m).toHaveLength(1)
@@ -315,23 +316,30 @@ describe('POST /:token/accept — authenticated (200 bound)', () => {
     // Legacy: nothing populates req.user on this router in production, but the
     // test app injects one — the legacy handler binds with its own shape.
     expect(res.status).toBe(200)
-    expect(res.body).toMatchObject({ message: expect.any(String), organizationId: ORG_A, role: 'viewer' })
+    expect(res.body).toMatchObject({ message: expect.any(String), organizationId: wireOf('organization', ORG_A), role: 'viewer' })
     expect(res.body).not.toHaveProperty('memberType')
     expect(outbox(TOPICS.IDENTITY_INVITATION_ACCEPTED)).toHaveLength(0)
   })
 })
 
 describe('error propagation — async rejections reach the route catch block', () => {
-  const prefixFlag = isPrefixedIdsEnabled as jest.Mock
+  // Inject a DB failure on the organization lookup (reached inside resolveV2 / acceptV2).
+  const breakOrgLookup = () =>
+    Object.defineProperty(fakeDb.tables, 'organizations', {
+      configurable: true,
+      get() {
+        throw new Error('db connection lost')
+      },
+    })
 
   it('GET /:token: a DB error inside resolveV2 yields 500, not a hanging request', async () => {
-    prefixFlag.mockRejectedValueOnce(new Error('db connection lost'))
+    breakOrgLookup()
     const res = await request(appAs(null)).get(`/api/invitations/${TOKEN}`)
     expect(res.status).toBe(500)
   })
 
   it('POST /:token/accept: a DB error inside acceptV2 yields 500, not a hanging request', async () => {
-    prefixFlag.mockRejectedValueOnce(new Error('db connection lost'))
+    breakOrgLookup()
     const res = await request(appAs(U_NEW))
       .post(`/api/invitations/${TOKEN}/accept`)
       .set('Authorization', 'Bearer t')

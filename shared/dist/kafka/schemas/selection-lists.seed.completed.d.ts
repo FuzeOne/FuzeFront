@@ -19,6 +19,7 @@ export declare const SELECTION_LIST_SEED_LIST_ACTIONS: readonly ["created", "upd
  * request was applied atomically; there is no partial success.
  */
 export declare const selectionListsSeedCompletedSchemaV1: z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     userId: z.ZodOptional<z.ZodString>;
     source: z.ZodObject<{
@@ -31,7 +32,6 @@ export declare const selectionListsSeedCompletedSchemaV1: z.ZodObject<{
         app: string;
         service: string;
     }>;
-    eventId: z.ZodString;
     requestId: z.ZodNullable<z.ZodString>;
     scope: z.ZodEnum<["org", "user"]>;
     pack: z.ZodObject<{
@@ -75,12 +75,12 @@ export declare const selectionListsSeedCompletedSchemaV1: z.ZodObject<{
         itemsSkipped: number;
     }>, "many">;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     source: {
         app: string;
         service: string;
     };
-    eventId: string;
     lists: {
         key: string;
         listId: string | null;
@@ -101,12 +101,12 @@ export declare const selectionListsSeedCompletedSchemaV1: z.ZodObject<{
     appliedVersion: number;
     userId?: string | undefined;
 }, {
+    eventId: string;
     organizationId: string;
     source: {
         app: string;
         service: string;
     };
-    eventId: string;
     lists: {
         key: string;
         listId: string | null;

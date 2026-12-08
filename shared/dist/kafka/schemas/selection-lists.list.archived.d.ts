@@ -7,10 +7,10 @@ import { z } from 'zod';
  * that topic directly for org teardown.
  */
 export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     listId: z.ZodString;
     listRevision: z.ZodNumber;
-    eventId: z.ZodString;
     actor: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"user">;
         userId: z.ZodString;
@@ -78,8 +78,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         updatedAt: z.ZodString;
     }, "strip", z.ZodTypeAny, {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -100,8 +100,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         } | null | undefined;
     }, {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -122,10 +122,10 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         } | null | undefined;
     }>;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -137,8 +137,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     listKey: string;
     list: {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -159,10 +159,10 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         } | null | undefined;
     };
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -174,8 +174,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     listKey: string;
     list: {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -196,10 +196,10 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         } | null | undefined;
     };
 }>, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -211,8 +211,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     listKey: string;
     list: {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -233,10 +233,10 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
         } | null | undefined;
     };
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -248,8 +248,8 @@ export declare const selectionListsListArchivedSchemaV1: z.ZodEffects<z.ZodObjec
     listKey: string;
     list: {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;

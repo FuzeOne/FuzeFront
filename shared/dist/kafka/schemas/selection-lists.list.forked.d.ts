@@ -18,10 +18,10 @@ import { z } from 'zod';
  * (the platform organization for a common list).
  */
 export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     listId: z.ZodString;
     listRevision: z.ZodNumber;
-    eventId: z.ZodString;
     actor: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"user">;
         userId: z.ZodString;
@@ -88,10 +88,10 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
         createdAt: z.ZodString;
         updatedAt: z.ZodString;
     }, "strip", z.ZodTypeAny, {
-        name: string;
-        status: "active" | "archived";
-        listId: string;
         key: string;
+        status: "active" | "archived";
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {
@@ -110,10 +110,10 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
             forkedAt: string;
         } | null | undefined;
     }, {
-        name: string;
-        status: "active" | "archived";
-        listId: string;
         key: string;
+        status: "active" | "archived";
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {
@@ -160,6 +160,7 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
         originItemId: string;
     }>, "many">;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     source: {
         organizationId: string;
@@ -169,7 +170,6 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
     };
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -180,10 +180,10 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
     };
     listKey: string;
     list: {
-        name: string;
-        status: "active" | "archived";
-        listId: string;
         key: string;
+        status: "active" | "archived";
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {
@@ -207,6 +207,7 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
         originItemId: string;
     }[];
 }, {
+    eventId: string;
     organizationId: string;
     source: {
         organizationId: string;
@@ -216,7 +217,6 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
     };
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -227,10 +227,10 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
     };
     listKey: string;
     list: {
-        name: string;
-        status: "active" | "archived";
-        listId: string;
         key: string;
+        status: "active" | "archived";
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {
@@ -254,6 +254,7 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
         originItemId: string;
     }[];
 }>, {
+    eventId: string;
     organizationId: string;
     source: {
         organizationId: string;
@@ -263,7 +264,6 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
     };
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -274,10 +274,10 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
     };
     listKey: string;
     list: {
-        name: string;
-        status: "active" | "archived";
-        listId: string;
         key: string;
+        status: "active" | "archived";
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {
@@ -301,6 +301,7 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
         originItemId: string;
     }[];
 }, {
+    eventId: string;
     organizationId: string;
     source: {
         organizationId: string;
@@ -310,7 +311,6 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
     };
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -321,10 +321,10 @@ export declare const selectionListsListForkedSchemaV1: z.ZodEffects<z.ZodObject<
     };
     listKey: string;
     list: {
-        name: string;
-        status: "active" | "archived";
-        listId: string;
         key: string;
+        status: "active" | "archived";
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {

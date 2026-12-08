@@ -1,5 +1,5 @@
 /**
- * FFRNT-307 — migration 021 against a REAL Postgres (skips gracefully when none
+ * FFRNT-307 — migration 022 against a REAL Postgres (skips gracefully when none
  * is reachable, like migrations.integration.test.ts). Runs the whole security
  * chain from the TypeScript sources, then asserts:
  *   - idempotent (up twice is a clean no-op; down then up round-trips),
@@ -41,7 +41,7 @@ const USER = process.env.DB_USER || 'fuzeinfra'
 const PASSWORD = process.env.DB_PASSWORD || 'fuzeinfra_secure_password'
 const TEST_DB = 'fuzefront_security_invv2_mig_test'
 const MIG_DIR = path.join(__dirname, '..', 'src', 'migrations')
-const M021 = path.join(MIG_DIR, '021_invitations_v2_member_type_and_external_invitees')
+const M022 = path.join(MIG_DIR, '022_invitations_v2_member_type_and_external_invitees')
 
 async function pgReachable(): Promise<boolean> {
   const c = new Client({ host: HOST, port: PORT, user: USER, password: PASSWORD, database: 'postgres' })
@@ -55,14 +55,14 @@ async function pgReachable(): Promise<boolean> {
   }
 }
 
-describe('migration 021 — invitations v2 (integration)', () => {
+describe('migration 022 — invitations v2 (integration)', () => {
   let reachable = false
   let knex: Knex
 
   beforeAll(async () => {
     reachable = await pgReachable()
     if (!reachable) {
-      console.warn('Postgres unreachable — skipping migration 021 integration test')
+      console.warn('Postgres unreachable — skipping migration 022 integration test')
       return
     }
     const admin = new Client({ host: HOST, port: PORT, user: USER, password: PASSWORD, database: 'postgres' })
@@ -87,14 +87,14 @@ describe('migration 021 — invitations v2 (integration)', () => {
       (r: any) => r.column_name
     )
 
-  it('runs the chain up to 020, seeds LEGACY rows, then 021 backfills safely', async () => {
+  it('runs the chain up to 021, seeds LEGACY rows, then 022 backfills safely', async () => {
     if (!reachable) return
-    // Apply everything before 021.
+    // Apply everything before 022.
     const all: string[] = require('fs')
       .readdirSync(MIG_DIR)
       .filter((f: string) => f.endsWith('.ts'))
       .sort()
-    const before = all.filter(f => f < '021')
+    const before = all.filter(f => f < '022')
     for (const f of before) {
       const mod = require(path.join(MIG_DIR, f))
       await knex.transaction(async trx => {
@@ -120,8 +120,8 @@ describe('migration 021 — invitations v2 (integration)', () => {
       invited_by: userId,
     })
 
-    const m021 = require(M021)
-    await m021.up(knex)
+    const m022 = require(M022)
+    await m022.up(knex)
 
     const mem = await knex('organization_memberships').first()
     expect(mem.member_type).toBe('employee') // back-compat default
@@ -136,9 +136,9 @@ describe('migration 021 — invitations v2 (integration)', () => {
 
   it('is idempotent: up twice is a no-op', async () => {
     if (!reachable) return
-    const m021 = require(M021)
-    await expect(m021.up(knex)).resolves.toBeUndefined()
-    await expect(m021.up(knex)).resolves.toBeUndefined()
+    const m022 = require(M022)
+    await expect(m022.up(knex)).resolves.toBeUndefined()
+    await expect(m022.up(knex)).resolves.toBeUndefined()
   })
 
   it('CHECK: an email invite needs an email, a whatsapp invite needs a phone', async () => {
@@ -194,14 +194,14 @@ describe('migration 021 — invitations v2 (integration)', () => {
 
   it('down() then up() round-trips and leaves legacy data intact', async () => {
     if (!reachable) return
-    const m021 = require(M021)
+    const m022 = require(M022)
     // Whatsapp (email-less) rows would keep `email` nullable on down; clear them for the round trip.
     await knex('organization_invitations').whereNull('email').delete()
-    await m021.down(knex)
+    await m022.down(knex)
     expect(await cols('organization_invitations')).not.toContain('member_type')
     expect(await cols('organization_memberships')).not.toContain('member_type')
     expect(await knex('organization_invitations').where('token', 'legacy-token').first()).toBeDefined()
-    await m021.up(knex)
+    await m022.up(knex)
     expect(await cols('organization_invitations')).toContain('channel')
   })
 })
@@ -217,7 +217,7 @@ describe('invitations v2 service against REAL Postgres', () => {
   beforeAll(async () => {
     reachable = await pgReachable()
     if (!reachable || !mockKnex) return
-    knex = mockKnex // built (and migrated through 021) by the describe above
+    knex = mockKnex // built (and migrated through 022) by the describe above
     ;[{ id: owner }] = await knex('users').insert({ email: 'svc-owner@example.com' }).returning('id')
     const root = '00000000-0000-0000-0000-000000000010'
     await knex('organizations')

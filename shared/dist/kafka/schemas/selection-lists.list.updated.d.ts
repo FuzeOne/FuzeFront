@@ -8,10 +8,10 @@ export declare const SELECTION_LIST_UPDATABLE_FIELDS: readonly ["key", "sourceLo
  * re-key on it. `listKey` (top level) is the key AFTER the change.
  */
 export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     listId: z.ZodString;
     listRevision: z.ZodNumber;
-    eventId: z.ZodString;
     actor: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"user">;
         userId: z.ZodString;
@@ -79,8 +79,8 @@ export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject
         updatedAt: z.ZodString;
     }, "strip", z.ZodTypeAny, {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -101,8 +101,8 @@ export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject
         } | null | undefined;
     }, {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -125,10 +125,10 @@ export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject
     changedFields: z.ZodArray<z.ZodEnum<["key", "sourceLocale", "status", "name", "description"]>, "many">;
     previousKey: z.ZodNullable<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -140,8 +140,8 @@ export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject
     listKey: string;
     list: {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -161,13 +161,13 @@ export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject
             forkedAt: string;
         } | null | undefined;
     };
-    changedFields: ("key" | "name" | "status" | "sourceLocale" | "description")[];
+    changedFields: ("key" | "status" | "name" | "sourceLocale" | "description")[];
     previousKey: string | null;
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -179,8 +179,8 @@ export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject
     listKey: string;
     list: {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -200,13 +200,13 @@ export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject
             forkedAt: string;
         } | null | undefined;
     };
-    changedFields: ("key" | "name" | "status" | "sourceLocale" | "description")[];
+    changedFields: ("key" | "status" | "name" | "sourceLocale" | "description")[];
     previousKey: string | null;
 }>, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -218,8 +218,8 @@ export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject
     listKey: string;
     list: {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -239,13 +239,13 @@ export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject
             forkedAt: string;
         } | null | undefined;
     };
-    changedFields: ("key" | "name" | "status" | "sourceLocale" | "description")[];
+    changedFields: ("key" | "status" | "name" | "sourceLocale" | "description")[];
     previousKey: string | null;
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -257,8 +257,8 @@ export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject
     listKey: string;
     list: {
         key: string;
-        name: string;
         status: "active" | "archived";
+        name: string;
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -278,7 +278,7 @@ export declare const selectionListsListUpdatedSchemaV1: z.ZodEffects<z.ZodObject
             forkedAt: string;
         } | null | undefined;
     };
-    changedFields: ("key" | "name" | "status" | "sourceLocale" | "description")[];
+    changedFields: ("key" | "status" | "name" | "sourceLocale" | "description")[];
     previousKey: string | null;
 }>;
 export type SelectionListsListUpdatedPayloadV1 = z.infer<typeof selectionListsListUpdatedSchemaV1>;

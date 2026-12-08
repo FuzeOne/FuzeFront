@@ -4,10 +4,10 @@ import { z } from 'zod';
  * resolves. Its translations went with it (no translation.deleted events).
  */
 export declare const selectionListsItemDeletedSchemaV1: z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     listId: z.ZodString;
     listRevision: z.ZodNumber;
-    eventId: z.ZodString;
     actor: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"user">;
         userId: z.ZodString;
@@ -34,12 +34,12 @@ export declare const selectionListsItemDeletedSchemaV1: z.ZodObject<{
     itemId: z.ZodString;
     code: z.ZodString;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     code: string;
     organizationId: string;
     listId: string;
     listRevision: number;
     itemId: string;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -50,12 +50,12 @@ export declare const selectionListsItemDeletedSchemaV1: z.ZodObject<{
     };
     listKey: string;
 }, {
+    eventId: string;
     code: string;
     organizationId: string;
     listId: string;
     listRevision: number;
     itemId: string;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
