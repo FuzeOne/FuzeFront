@@ -53,6 +53,6 @@ Please update this microfrontend repository to conform to the FuzeFront portal f
    - If `window.__FUZEFRONT__` is not present (e.g. running locally via standalone dev server), render a lightweight mock shell or fallback navigation so local unit and component testing continue to work out of the box.
 
 Reference Architecture & Details:
-- Documentation: `https://github.com/izzywdev/FuzeFront/blob/master/docs/guides/app-navigation-and-menu-injection.md`
+- Documentation: `https://github.com/FuzeOne/FuzeFront/blob/master/docs/guides/app-navigation-and-menu-injection.md`
 - Reference Implementation: `FuzeExecutive` (`frontend-mfe/src/App.tsx` and `frontend-mfe/src/services/fuzefront.ts`)
 ```

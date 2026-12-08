@@ -850,7 +850,7 @@ Gate: `python3 scripts/gate_microservice_events.py` green with the §12 policy.
 ```text
 @fuze FuzeInfra — Kafka authentication + ACLs for the FuzeFront selection-lists topics
 
-Context: izzywdev/FuzeFront docs/planning/selection-lists-events.md (§8, §15).
+Context: FuzeOne/FuzeFront docs/planning/selection-lists-events.md (§8, §15).
 FuzeFront services connect to fuzeinfra-kafka.fuzeinfra.svc.cluster.local:9092 with no
 authentication, so any pod that reaches the broker can produce to any topic. The new
 selection-lists.seed.requested topic lets other services ask selection-list-service to

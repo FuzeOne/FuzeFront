@@ -27,7 +27,7 @@ Requirements: Android 7.0 or later and Chrome 72 or later installed on the devic
 
 ### How to install the Android app
 
-1. Download the latest `.apk` from the FuzeFront Android release on GitHub: https://github.com/izzywdev/FuzeFront/releases. Releases are named like "FuzeFront Android vN". The APK is signed by the FuzeFront build pipeline.
+1. Download the latest `.apk` from the FuzeFront Android release on GitHub: https://github.com/FuzeOne/FuzeFront/releases. Releases are named like "FuzeFront Android vN". The APK is signed by the FuzeFront build pipeline.
 2. On the phone, allow installing from your browser or Files app: **Settings, Apps, Install unknown apps**.
 3. Open the downloaded file and tap **Install**.
 4. Launch **FuzeFront** from your home screen and sign in.
