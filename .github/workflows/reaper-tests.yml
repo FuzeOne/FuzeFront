@@ -1,0 +1,29 @@
+name: reaper-tests
+
+# Unit tests for scripts/reap-agent-worktrees.sh, which runs from the SessionStart
+# hook on every agent launch. A regression there reaps RUNNING agents' worktrees
+# (see the "in use" rule in the script header), so it is tested on every change.
+# Not a required check; path-filtered is fine.
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/reap-agent-worktrees.sh'
+      - 'scripts/__tests__/reap-agent-worktrees.test.mjs'
+      - '.github/workflows/reaper-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reaper-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.x'
+      - name: Reaper unit tests
+        run: node --test scripts/__tests__/reap-agent-worktrees.test.mjs

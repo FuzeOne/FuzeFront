@@ -93,10 +93,22 @@ async function checkAppHealth(app: AppRow): Promise<boolean> {
  * sees all; public/marketplace to everyone; `organization` to the caller's
  * effective org set; `private` per the (flagged) private-owner-only rule.
  * Fail closed: a caller-resolution failure propagates to the route's 500.
+ *
+ * A `suspended` row is excluded even when its legacy `is_active` is still
+ * true. The v1 registry's list() hides suspended rows (that is what the
+ * sidebar and dashboard read), so this surface must agree with it, or a
+ * product renders twice: once from its live row and once from the stranded
+ * row a migration suspended. Migrations 011 and 013 updated only `status`
+ * and left `is_active` true, which is exactly how FuzeService ('service' +
+ * the suspended 'fuzeservice') came to be listed twice on the Applications
+ * page. Migration 023 repairs that data; this clause keeps the two surfaces
+ * agreeing even if a future raw update makes the same mistake.
  */
 async function visibleActiveApps(user: any) {
   const caller = await resolveCaller(user)
-  const query = db('apps').where('is_active', true)
+  const query = db('apps')
+    .where('is_active', true)
+    .whereNot('status', 'suspended')
   if (!caller.isPlatformAdmin) {
     query.where((builder: any) => {
       builder.whereIn('visibility', ['public', 'marketplace'])

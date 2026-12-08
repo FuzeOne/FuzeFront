@@ -11,7 +11,11 @@ import { describePermitError } from './describe-error'
 // role-assignment audit lines, exactly what an investigator reads after a
 // privilege-escalation incident, so they must not be forgeable. Same
 // helper/convention as ./role-assignment.ts and ./bulk-operations.ts.
-const oneLine = (v: unknown) => encodeURIComponent(String(v))
+// JSON.stringify, not encodeURIComponent: CodeQL's js/log-injection does not
+// accept encodeURIComponent as a sanitiser barrier (measured on 2.27.3),
+// and JSON.stringify keeps the value readable instead of percent-encoding
+// every separator. See `oneLine` in backend/src/middleware/auth.ts.
+const oneLine = (v: unknown) => JSON.stringify(String(v)).slice(1, -1)
 
 // Runtime authz path for CONSUMER-PRODUCT resources (e.g. FuzeMarket).
 //

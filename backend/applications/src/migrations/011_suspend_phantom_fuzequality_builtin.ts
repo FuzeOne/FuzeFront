@@ -68,6 +68,8 @@ export async function up(knex: Knex): Promise<void> {
 
   await knex('apps').where('id', app.id).update({
     status: 'suspended',
+    // Keep the legacy flag in step, as setStatus() does (see 023).
+    is_active: false,
     updated_at: new Date(),
   })
 
@@ -86,6 +88,7 @@ export async function down(knex: Knex): Promise<void> {
 
   await knex('apps').where('id', app.id).update({
     status: 'activated',
+    is_active: true,
     updated_at: new Date(),
   })
   console.log(
