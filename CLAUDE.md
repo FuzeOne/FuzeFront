@@ -143,6 +143,7 @@ This is not cosmetic. Each worktree is a full checkout (~2k files, plus `node_mo
 
 - **`scripts/reap-agent-worktrees.sh`** reclaims them. It runs automatically via the **`SessionStart` hook** in `.claude/settings.json`, so a fresh session self-heals; run it by hand any time launches start failing.
 - **Safety contract: work is never destroyed.** A worktree is reaped only if it has **no uncommitted changes** AND **no unpushed commits**. Anything dirty or unpushed is reported under `KEPT` and skipped so it can be salvaged. There is deliberately no `--force`.
+- **A running agent is never reaped.** Because the hook fires on *every* agent launch, a worktree is also skipped (reported under `IN USE`) while a live process has its cwd inside it or anything in it changed within `REAP_MIN_IDLE_MINUTES` (default 360). Without this, each new agent reaped its running siblings the moment their work was pushed — clean and pushed is a live agent's normal state — and four agents lost their shell mid-task in one session (2026-12-08). Tested in `scripts/__tests__/reap-agent-worktrees.test.mjs`.
 - `--dry-run` reports without changing anything.
 - This is the local counterpart to the branch policy below: `governance-nightly` reaps stale *branches* on the remote; the reaper reaps stale *worktrees* on the developer's disk. Neither covers the other.
 
