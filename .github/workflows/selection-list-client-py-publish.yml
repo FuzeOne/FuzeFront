@@ -12,7 +12,7 @@ name: Publish fuzefront-selection-list-client to PyPI
 # imports it, proving the upload succeeded (FFRNT-264).
 #
 # NOTE: PyPI trusted publishing requires a one-time setup in the PyPI web UI:
-#   Repository: izzywdev/FuzeFront
+#   Repository: FuzeOne/FuzeFront
 #   Workflow:   python-publish.yml
 #   Environment: pypi
 # This is a human action that cannot be automated.

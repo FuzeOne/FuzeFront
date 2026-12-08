@@ -96,7 +96,7 @@ EKS, a managed Kubernetes offering, or another VPS provider.
   CoreDNS) or point FuzeFront at your own managed database/cache instead.
   FuzeFront does not ship a database — see §"Assumptions on the broader Fuze
   stack" below and FuzeInfra's own
-  [service inventory](https://github.com/izzywdev/FuzeInfra/blob/main/CLAUDE.md#service--port-inventory).
+  [service inventory](https://github.com/FuzeOne/FuzeInfra/blob/main/CLAUDE.md#service--port-inventory).
 - [ ] **(Required)** Harden the database role before go-live. The reference
   deployment currently bootstraps FuzeFront's DB access as the **FuzeInfra
   superuser** — moving to a dedicated, limited-grant `fuzefront_user` is an
@@ -123,7 +123,7 @@ EKS, a managed Kubernetes offering, or another VPS provider.
 - [ ] **(Recommended)** If you're a consumer app attaching to a FuzeFront
   deployment rather than operating it yourself, you can verify your own
   rollout read-only via FuzeInfra's
-  [`cluster-query.yml`](https://github.com/izzywdev/FuzeInfra/blob/main/docs/consuming-repos/CLUSTER_QUERY.md)
+  [`cluster-query.yml`](https://github.com/FuzeOne/FuzeInfra/blob/main/docs/consuming-repos/CLUSTER_QUERY.md)
   instead of asking whoever owns the cluster to relay `kubectl` output.
 
 ## 6. Observability
@@ -179,14 +179,14 @@ EKS, a managed Kubernetes offering, or another VPS provider.
   a live resource is reverted, typically within seconds — see
   [`deployment/CONTABO_DEPLOYMENT.md` §2](deployment/CONTABO_DEPLOYMENT.md#2-rollback)
   and, for the FuzeInfra side of the same cluster, FuzeInfra's own
-  [GitOps + self-heal policy](https://github.com/izzywdev/FuzeInfra/blob/main/CLAUDE.md#gitops--self-heal-prod-is-gitops--non-negotiable).
+  [GitOps + self-heal policy](https://github.com/FuzeOne/FuzeInfra/blob/main/CLAUDE.md#gitops--self-heal-prod-is-gitops--non-negotiable).
   If you adopt FuzeFront outside Argo CD, replicate "git is authoritative,
   nothing else writes to the cluster" with whatever GitOps tool you use —
   the moment that stops being true, drift and silently-reverted fixes follow.
 - [ ] **(Required)** If you deploy FuzeFront alongside FuzeInfra, FuzeInfra
   owns the Argo `AppProject`/`Application` wiring for its own namespace and
   does not expect consumer repos to self-register into it. See FuzeInfra's
-  [consumer-app onboarding guide](https://github.com/izzywdev/FuzeInfra/blob/main/docs/consuming-repos/ONBOARDING_A_CONSUMER_APP.md).
+  [consumer-app onboarding guide](https://github.com/FuzeOne/FuzeInfra/blob/main/docs/consuming-repos/ONBOARDING_A_CONSUMER_APP.md).
 
 ---
 
@@ -200,7 +200,7 @@ docs assume are already true:
   (`*.fuzeinfra.svc.cluster.local`) all come from the separate **FuzeInfra**
   platform, not from FuzeFront's own Helm chart. FuzeFront's chart assumes
   these exist; it does not create them. See FuzeInfra's
-  [`CLAUDE.md`](https://github.com/izzywdev/FuzeInfra/blob/main/CLAUDE.md) for
+  [`CLAUDE.md`](https://github.com/FuzeOne/FuzeInfra/blob/main/CLAUDE.md) for
   what it does and does not provide, and its dual delivery model
   (`docker-compose.FuzeInfra.yml` for local, `helm/fuzeinfra/` for
   kind/EKS/Contabo).

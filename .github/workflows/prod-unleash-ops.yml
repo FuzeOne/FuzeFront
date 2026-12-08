@@ -72,7 +72,9 @@ permissions:
 jobs:
   apply-flags:
     name: Apply Unleash flags (${{ inputs.flags }})
-    runs-on: fuzefront
+    runs-on:
+      group: high-priority-runner
+      labels: high-priority-runner
     timeout-minutes: 5
     steps:
       - name: Apply flags

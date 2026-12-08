@@ -44,7 +44,9 @@ concurrency:
 jobs:
   provision:
     name: Provision + grant master-admin
-    runs-on: fuzefront
+    runs-on:
+      group: high-priority-runner
+      labels: high-priority-runner
     timeout-minutes: 5
     steps:
       - name: Provision the synthetic master-admin

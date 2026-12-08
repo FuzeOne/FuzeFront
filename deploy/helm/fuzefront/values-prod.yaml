@@ -44,8 +44,8 @@ global:
     # `tolerations` REPLACES this list rather than adding to it. A service pinned
     # to elastic simply does not need it.
     #
-    # Tracked in izzywdev/FuzeInfra#913; the matching FuzeInfra-side tolerations
-    # (longhorn, coredns, ARC controller, Argo CD) landed in izzywdev/FuzeInfra#921.
+    # Tracked in FuzeOne/FuzeInfra#913; the matching FuzeInfra-side tolerations
+    # (longhorn, coredns, ARC controller, Argo CD) landed in FuzeOne/FuzeInfra#921.
     tolerations:
       - key: fuzeinfra.io/durable
         operator: Equal
@@ -327,7 +327,7 @@ configMcp:
     pullPolicy: IfNotPresent
 
 # FuzeFront's per-product A2A pod (owner decision: one pod per product, not a
-# tenant row on the shared izzywdev/FuzeAgent `a2a-shared` server — see
+# tenant row on the shared FuzeOne/FuzeAgent `a2a-shared` server — see
 # docs/a2a/README.md and FuzeAgent's docs/a2a/per-product-pod.md, transcribed
 # here verbatim per that investigation's exact recipe). Runs the EXISTING
 # shared ghcr.io/izzywdev/fuzeagent-a2a image; this repo builds nothing new.
@@ -375,7 +375,7 @@ a2a:
     # `iss = https://app.fuzefront.com/application/o/` (no per-app slug); the
     # per-caller distinction is the `repo` claim, not the issuer. The callee's
     # A2A runtime validates `iss == oidcIssuerUrl` with STRICT equality
-    # (izzywdev/FuzeAgent agent-templates/a2a/runtime.py `_build_verifier` →
+    # (FuzeOne/FuzeAgent agent-templates/a2a/runtime.py `_build_verifier` →
     # `verify()`: explicit `claims["iss"] != auth.oidc_issuer_url` reject), so
     # the previous per-provider value silently rejected every A2A token even once
     # minting worked — the round-trip would stay 401. The human web-app OIDC
@@ -444,7 +444,7 @@ a2aDeploy:
 # making it serve.
 #
 # FuzeSocial also ships its own Ingress for the same path
-# (izzywdev/FuzeSocial deploy/helm/fuzesocial/templates/remote-ingress.yaml,
+# (FuzeOne/FuzeSocial deploy/helm/fuzesocial/templates/remote-ingress.yaml,
 # gated on federation.enabled which values-prod.yaml sets true). The two are not
 # in conflict: Traefik orders routers by RULE LENGTH, so that chart's
 # `/apps/fuzesocial` router outranks this `/apps` one and wins whenever it is
@@ -852,7 +852,7 @@ secret:
 # Access app "FuzeInfra Admin Services" (admin Zero-Trust) — the public platform
 # must not sit behind that. The CF tunnel ingress rule app.fuzefront.com ->
 # traefik.kube-system:80 + a proxied CNAME are FuzeInfra-owned (Terraform); see
-# izzywdev/FuzeInfra#43. Traefik host-matches on app.fuzefront.com, so this Ingress
+# FuzeOne/FuzeInfra#43. Traefik host-matches on app.fuzefront.com, so this Ingress
 # host must equal it.
 ingress:
   enabled: true

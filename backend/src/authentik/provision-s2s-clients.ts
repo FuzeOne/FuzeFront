@@ -2,7 +2,7 @@
  * provision-s2s-clients.ts
  *
  * The generic Authentik `client_credentials` provisioning template for platform
- * service-to-service (S2S) identity — izzywdev/FuzeFront#648.
+ * service-to-service (S2S) identity — FuzeOne/FuzeFront#648.
  *
  * Context: today every S2S channel (LiteLLM gateway, custom-hostname-api,
  * ChromaDB tenant tokens, FuzeCall's control-plane key) uses a pre-shared opaque

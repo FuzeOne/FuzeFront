@@ -592,7 +592,7 @@ describe('ExecutionThresholdEvidence', () => {
       evidenceLinks: [{
         kind: 'video',
         name: 'fuzequality-post-prod-playwright-video',
-        url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/11',
+        url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/11',
       }],
     }} />)
 
@@ -600,7 +600,7 @@ describe('ExecutionThresholdEvidence', () => {
       name: 'Download fuzequality-post-prod-playwright-video',
     })).toHaveAttribute(
       'href',
-      'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/11'
+      'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/11'
     )
   })
 
@@ -620,11 +620,11 @@ describe('ExecutionThresholdEvidence', () => {
 
     rerender(<ExecutionSourceLink execution={{
       ...execution,
-      sourceUrl: 'https://github.com/izzywdev/FuzeFront/actions/runs/42',
+      sourceUrl: 'https://github.com/FuzeOne/FuzeFront/actions/runs/42',
     }} />)
     expect(container.querySelector('a')).toHaveAttribute(
       'href',
-      'https://github.com/izzywdev/FuzeFront/actions/runs/42'
+      'https://github.com/FuzeOne/FuzeFront/actions/runs/42'
     )
   })
 

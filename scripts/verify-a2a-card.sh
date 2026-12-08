@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # Verifies that THIS repo's A2A card-projection inputs — .fuze/manifest.json +
 # agent-templates/roles/*/role.json — actually project into a schema-valid Agent
-# Card, using the REAL, authoritative generator from izzywdev/FuzeAgent
+# Card, using the REAL, authoritative generator from FuzeOne/FuzeAgent
 # (agent-templates/a2a/card_generator.py). It does not reimplement the
 # projection: the projection algorithm has exactly one owner (FuzeAgent), and
 # this script proves FuzeFront's data satisfies it rather than guessing.
 #
 # Why this exists: FuzeFront does NOT run its own A2A server. The shared
 # server/adapter (Python, Claude-driven via the Managed-Agents provider seam)
-# already exists generically in izzywdev/FuzeAgent and is documented for the
+# already exists generically in FuzeOne/FuzeAgent and is documented for the
 # per-product-pod topology at docs/a2a/per-product-pod.md there. Building a
 # second implementation in this repo would be exactly the "second parallel A2A
 # chart or image" CLAUDE.md forbids. This script is the FuzeFront-side check
 # that belongs here instead: does OUR manifest/role data hold up.
 #
-# Pinned against izzywdev/FuzeAgent @ 56b5c0ee642b811c87a2c2891d1cceacc51609e6
+# Pinned against FuzeOne/FuzeAgent @ 56b5c0ee642b811c87a2c2891d1cceacc51609e6
 # (contract v1.3.0, VERSION file at agent-templates/contracts/a2a/v1/VERSION).
 # Bump FUZEAGENT_REF when that repo's a2a package changes in a way that could
 # affect projection — re-run this script to catch drift immediately.
@@ -32,11 +32,11 @@ FUZEAGENT_REF="${FUZEAGENT_REF:-56b5c0ee642b811c87a2c2891d1cceacc51609e6}"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
-echo "==> Fetching pinned A2A generator from izzywdev/FuzeAgent @ ${FUZEAGENT_REF:0:12}"
+echo "==> Fetching pinned A2A generator from FuzeOne/FuzeAgent @ ${FUZEAGENT_REF:0:12}"
 mkdir -p "$WORK_DIR/agent-templates/a2a" "$WORK_DIR/agent-templates/contracts/a2a/v1/schema" \
          "$WORK_DIR/agent-templates/contracts/a2a/v1/client/fuze_a2a_client"
 
-RAW="https://raw.githubusercontent.com/izzywdev/FuzeAgent/${FUZEAGENT_REF}"
+RAW="https://raw.githubusercontent.com/FuzeOne/FuzeAgent/${FUZEAGENT_REF}"
 
 for f in card_generator.py loader.py validation.py _contract.py __init__.py wire_errors.py identity.py environments.py; do
   curl -fsS "$RAW/agent-templates/a2a/$f" -o "$WORK_DIR/agent-templates/a2a/$f"
@@ -94,7 +94,7 @@ if [[ "${1:-}" == "--test-rejection" ]]; then
   BROKEN_DIR="$WORK_DIR/broken-repo"
   mkdir -p "$BROKEN_DIR/.fuze" "$BROKEN_DIR/agent-templates/roles/broken-role"
   cat > "$BROKEN_DIR/.fuze/manifest.json" <<'JSON'
-{ "repo": "izzywdev/FuzeFront", "tier": "product", "providesTo": ["FuzePlan"] }
+{ "repo": "FuzeOne/FuzeFront", "tier": "product", "providesTo": ["FuzePlan"] }
 JSON
   # Deliberately missing "description" — card-projection.md §3: an undescribed
   # skill MUST fail projection rather than emit a placeholder.

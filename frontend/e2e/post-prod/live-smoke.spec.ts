@@ -44,7 +44,7 @@ const EMAIL = process.env.POST_PROD_EMAIL || 'postprod-smoke@fuzefront.com'
 
 // The PASSWORD has no in-repo fallback, deliberately.
 //
-// izzywdev/FuzeFront is a PUBLIC repository. A literal here would publish a
+// FuzeOne/FuzeFront is a PUBLIC repository. A literal here would publish a
 // working production login to anyone who clones it — permanently, in git
 // history — and MFA is not enforced, so the password alone would be enough to
 // use it. The previous fallback (`admin123`) was survivable ONLY because

@@ -6,7 +6,7 @@
     "url": "https://github.com/izzywdev"
   },
   "version": "1.4.0",
-  "documentationUrl": "https://github.com/izzywdev/FuzeFront",
+  "documentationUrl": "https://github.com/FuzeOne/FuzeFront",
   "supportedInterfaces": [
     {
       "url": "http://a2a-fuzefront.fuzefront.svc.cluster.local:8080/rpc",
