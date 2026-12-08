@@ -8,7 +8,7 @@
 > **Extraction addendum (2026-08-10), corrected (2026-08-11):** the navigable-frames
 > *lifecycle* machinery — content stamping, per-flow approval, a navigable review
 > site — has been ported into a standalone service, `design-frames-service`, in
-> `izzywdev/FuzeX` (PR [izzywdev/FuzeX#21](https://github.com/izzywdev/FuzeX/pull/21),
+> `FuzeOne/FuzeX` (PR [FuzeOne/FuzeX#21](https://github.com/FuzeOne/FuzeX/pull/21),
 > see that repo's `services/design-frames-service/docs/EXTRACTION.md` for the full
 > port-vs-reimplement breakdown, including the 2026-08-11 correction record).
 > **The frames themselves — the actual HTML/manifest content — are NOT extracted

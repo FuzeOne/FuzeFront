@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/izzywdev/FuzeFront/contracts/events/envelope.v2.schema.json",
+  "$id": "https://github.com/FuzeOne/FuzeFront/contracts/events/envelope.v2.schema.json",
   "title": "FuzeEnvelopeV2",
   "description": "Event envelope v2 (FuzeSDLC governance/data-consistency-standard.md section 3). Language-neutral twin of EnvelopeV2Schema in shared/src/kafka/envelope.ts; the two are pinned to each other by packages/conformance-vectors/events/envelopes.*.json. Kafka partition key = aggregateId. `payload` is validated separately against the topic's own schema.",
   "type": "object",

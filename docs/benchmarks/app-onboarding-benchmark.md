@@ -47,7 +47,7 @@ silently expands its own scope stops being comparable across runs.
   not this benchmark's.
 - **Comparison against other platforms** (Backstage, generic IDPs, a
   from-scratch Module Federation setup). That comparison is explicitly in
-  scope for the [Architecture Review](https://github.com/izzywdev/FuzeFront/issues/1015),
+  scope for the [Architecture Review](https://github.com/FuzeOne/FuzeFront/issues/1015),
   not here. This benchmark only measures FuzeFront against itself, over time
   and across runners.
 - **Subjective "would I use this" sentiment.** D6 records clarity of

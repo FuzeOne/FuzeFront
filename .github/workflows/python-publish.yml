@@ -5,7 +5,7 @@ name: Publish Python Package to PyPI
 #
 # OIDC Trusted Publishing (no API token needed):
 #   PyPI's trusted publisher config must be set up once via the PyPI web UI:
-#   Publisher: izzywdev/FuzeFront -> python-publish.yml -> environment: pypi
+#   Publisher: FuzeOne/FuzeFront -> python-publish.yml -> environment: pypi
 #   This is a human action that cannot be automated.
 #
 # VERIFY STEP IS NON-NEGOTIABLE:
@@ -67,7 +67,7 @@ jobs:
 
     # "pypi" environment gates the OIDC token. Configure trusted publishing
     # in the PyPI web UI before the first publish:
-    #   Repository: izzywdev/FuzeFront
+    #   Repository: FuzeOne/FuzeFront
     #   Workflow:   python-publish.yml
     #   Environment: pypi
     environment: pypi

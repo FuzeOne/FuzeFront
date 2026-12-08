@@ -768,11 +768,11 @@ describe('internal execution ingestion compatibility', () => {
 
     expect(testExecutionInputSchema.safeParse({
       ...execution,
-      sourceUrl: 'https://github.com/izzywdev/FuzeFront/actions/runs/42',
+      sourceUrl: 'https://github.com/FuzeOne/FuzeFront/actions/runs/42',
     }).success).toBe(true)
     for (const sourceUrl of [
       'javascript:alert(1)',
-      'http://github.com/izzywdev/FuzeFront/actions/runs/42',
+      'http://github.com/FuzeOne/FuzeFront/actions/runs/42',
       'not-a-url',
     ]) {
       expect(testExecutionInputSchema.safeParse({ ...execution, sourceUrl }).success).toBe(false)

@@ -4,7 +4,7 @@ import { Knex } from 'knex'
  * Convert the `fuzesocial` builtin from an `iframe` embed of
  * `https://social.prod.fuzefront.com` to a same-origin module-federation
  * remote at `/apps/fuzesocial/remoteEntry.js`, matching the mount landed on
- * the FuzeSocial side (izzywdev/FuzeSocial
+ * the FuzeSocial side (FuzeOne/FuzeSocial
  * `packages/fuzesocial-ui/vite.config.ts` `base: '/apps/fuzesocial/'` +
  * `assetsDir: ''`, `nginx.conf`, and
  * `deploy/helm/fuzesocial/templates/remote-ingress.yaml`) and the frozen seed

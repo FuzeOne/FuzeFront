@@ -9,7 +9,7 @@ name: Prod Authentik ops (diagnose/apply blueprints)
 # cluster's AUTHENTIK_BOOTSTRAP_TOKEN value). Mirror it with:
 #   kubectl -n fuzefront get secret fuzefront-secrets \
 #     -o jsonpath='{.data.AUTHENTIK_BOOTSTRAP_TOKEN}' | base64 -d \
-#     | gh secret set AUTHENTIK_PROD_TOKEN --repo izzywdev/FuzeFront
+#     | gh secret set AUTHENTIK_PROD_TOKEN --repo FuzeOne/FuzeFront
 #
 # phase=diagnose: read-only — version, brands, flows, sources, blueprint
 #   instances + status. Posts a report comment on PR #218.
@@ -55,7 +55,7 @@ jobs:
               '**BLOCKED: repo secret `AUTHENTIK_PROD_TOKEN` is not set.** Mirror the cluster token:' \
               '' \
               '```bash' \
-              'kubectl -n fuzefront get secret fuzefront-secrets -o jsonpath="{.data.AUTHENTIK_BOOTSTRAP_TOKEN}" | base64 -d | gh secret set AUTHENTIK_PROD_TOKEN --repo izzywdev/FuzeFront' \
+              'kubectl -n fuzefront get secret fuzefront-secrets -o jsonpath="{.data.AUTHENTIK_BOOTSTRAP_TOKEN}" | base64 -d | gh secret set AUTHENTIK_PROD_TOKEN --repo FuzeOne/FuzeFront' \
               '```' > report.md
             gh api "repos/${GITHUB_REPOSITORY}/issues/218/comments" -F body=@report.md >/dev/null
             echo "::error::AUTHENTIK_PROD_TOKEN not set"

@@ -139,7 +139,7 @@ info:
     own scope does not imply being able to lock it against the scopes beneath.
   contact:
     name: FuzeFront Platform Team
-    url: https://github.com/izzywdev/FuzeFront
+    url: https://github.com/FuzeOne/FuzeFront
   license:
     name: UNLICENSED
 servers:

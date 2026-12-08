@@ -1,6 +1,6 @@
 # FuzeInfra Companion PR Spec — AI Chat (RAG) Foundation
 
-This document specifies exactly what the companion PR in the **izzywdev/FuzeInfra** repo
+This document specifies exactly what the companion PR in the **FuzeOne/FuzeInfra** repo
 must add to support the FuzeFront AI Chat feature. The FuzeFront Helm chart and Argo apps
 in this repo depend on these additions.
 
@@ -9,14 +9,14 @@ in this repo depend on these additions.
 ## Important: FuzeInfra is a git submodule — two-step merge required
 
 The Argo Application at `deploy/argocd/applications/litellm.yaml` uses
-`repoURL: https://github.com/izzywdev/FuzeFront.git` with `path: FuzeInfra/helm/litellm`.
+`repoURL: https://github.com/FuzeOne/FuzeFront.git` with `path: FuzeInfra/helm/litellm`.
 This works because **FuzeInfra is a git submodule** inside the FuzeFront repo — the same
 mechanism used by `deploy/argocd/applications/fuzeinfra.yaml` (`path: FuzeInfra/helm/fuzeinfra`).
 Argo CD initialises submodules by default and resolves paths relative to the submodule checkout.
 
 Two steps are therefore required before the `litellm` Argo Application can sync:
 
-1. **Merge the LiteLLM chart into the izzywdev/FuzeInfra repo** at `helm/litellm/` (see §1 below
+1. **Merge the LiteLLM chart into the FuzeOne/FuzeInfra repo** at `helm/litellm/` (see §1 below
    for the full chart spec). Only after this PR is merged into FuzeInfra's default branch does
    the chart exist at that path.
 

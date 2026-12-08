@@ -13,7 +13,7 @@
 # changes). build-a2a-image.yml handles that automatically on push to master.
 #
 # Per-product topology reference:
-#   izzywdev/FuzeAgent docs/a2a/per-product-pod.md
+#   FuzeOne/FuzeAgent docs/a2a/per-product-pod.md
 ARG BASE_IMAGE=ghcr.io/izzywdev/fuze-a2a:latest
 FROM ${BASE_IMAGE}
 
