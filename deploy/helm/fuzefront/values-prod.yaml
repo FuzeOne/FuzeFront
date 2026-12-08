@@ -359,11 +359,11 @@ a2a:
     # ghcr.io/izzywdev/fuzefront-a2a and opens a tag-bump PR that migrates
     # this field to fuzefront-a2a:<sha> in one atomic step. Using the base
     # image here avoids an ImagePullBackOff during the ~10-20 min build window.
-    repository: ghcr.io/izzywdev/fuzefront-a2a
+    repository: ghcr.io/fuzeone/fuzefront-a2a
     # Plain CI-built SHA tag. Verified anonymously pullable 2026-09-09.
     # Re-pinned automatically by the tag-bump PR from build-a2a-image.yml
     # (first run migrates to fuzefront-a2a, subsequent runs bump the sha).
-    tag: "dd5ef9838b06"
+    tag: "18166d98139b"
     pullPolicy: IfNotPresent
   service:
     type: ClusterIP
