@@ -64,6 +64,14 @@ jobs:
             3f342219d448db3dd78d5c3a56d1cba6c2f4fc35
           git -C /tmp/fuzeagent-gen checkout FETCH_HEAD
 
+      - name: Set up Python 3.12
+        # requirements.txt hash-locks compiled wheels for cp312/cp313 only.
+        # ubuntu-latest's default python moved to 3.14, which resolves a cp314
+        # pydantic-core wheel with no matching hash and fails --require-hashes.
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: '3.12'
+
       - name: Install card-generator dependencies
         # Pin all transitive deps with hashes so a compromised PyPI package
         # cannot rewrite the Dockerfile inside this packages:write job.
