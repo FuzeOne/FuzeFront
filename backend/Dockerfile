@@ -140,8 +140,19 @@ ENV DB_HOST=shared-postgres
 ENV DB_PORT=5432
 ENV DB_NAME=fuzefront_platform
 ENV DB_USER=postgres
-ENV DB_PASSWORD=postgres
-ENV JWT_SECRET=fuzefront-production-secret-change-this
+# DB_PASSWORD / JWT_SECRET are deliberately NOT declared here.
+#
+# They used to be baked in as `ENV` defaults, which put a working credential and
+# a working session-signing key into a layer of a public image. Two distinct
+# problems, and the second is the worse one:
+#   1. The values were committed, so they must be treated as compromised.
+#   2. An `ENV` default means the variable is NEVER absent. backend verifies
+#      sessions with `process.env.JWT_SECRET!` and does no startup validation,
+#      so a container started without an explicit override did not fail closed —
+#      it came up and accepted tokens signed with a publicly-known key.
+# Supply both at runtime only: the Helm chart injects them via `secretKeyRef`
+# (deploy/helm/fuzefront/templates/backend.yaml) and docker-compose passes them
+# through from the environment. Enforced by scripts/check-dockerfile-secrets.mjs.
 ENV PORT=3001
 
 EXPOSE 3001
