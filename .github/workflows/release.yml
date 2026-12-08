@@ -156,8 +156,8 @@ jobs:
           file: backend/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-backend:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-backend:latest
+            ghcr.io/fuzeone/fuzefront-backend:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-backend:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -177,8 +177,8 @@ jobs:
             # set the repo variable VITE_FF_AUTH_EXPERIENCE=true to ship the UI on.
             VITE_FF_AUTH_EXPERIENCE=${{ vars.VITE_FF_AUTH_EXPERIENCE || 'false' }}
           tags: |
-            ghcr.io/izzywdev/fuzefront-frontend:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-frontend:latest
+            ghcr.io/fuzeone/fuzefront-frontend:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-frontend:latest
           # Dedicated scope: the frontend build context changed from ./frontend to
           # repo root, so the old shared gha cache snapshot (where nginx.conf sat at
           # the context root, not frontend/) no longer matches and buildkit errors
@@ -198,8 +198,8 @@ jobs:
           file: services/email-service/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-email-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-email-service:latest
+            ghcr.io/fuzeone/fuzefront-email-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-email-service:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -212,8 +212,8 @@ jobs:
           file: services/sms-service/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-sms-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-sms-service:latest
+            ghcr.io/fuzeone/fuzefront-sms-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-sms-service:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -226,8 +226,8 @@ jobs:
           file: services/provisioning-service/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-provisioning-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-provisioning-service:latest
+            ghcr.io/fuzeone/fuzefront-provisioning-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-provisioning-service:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -240,8 +240,8 @@ jobs:
           file: services/billing-service/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-billing-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-billing-service:latest
+            ghcr.io/fuzeone/fuzefront-billing-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-billing-service:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -261,8 +261,8 @@ jobs:
           file: services/payment-service/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-payment-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-payment-service:latest
+            ghcr.io/fuzeone/fuzefront-payment-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-payment-service:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -275,8 +275,8 @@ jobs:
           file: backend/security/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-security-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-security-service:latest
+            ghcr.io/fuzeone/fuzefront-security-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-security-service:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -289,8 +289,8 @@ jobs:
           file: backend/applications/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-applications-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-applications-service:latest
+            ghcr.io/fuzeone/fuzefront-applications-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-applications-service:latest
           # Stamp the image with the SAME sha it is tagged with, so the running
           # service can be asked what it is (X-Fuze-Build) and compared against
           # what values-prod.yaml asked for. See the Dockerfile's BUILD_SHA note:
@@ -321,8 +321,8 @@ jobs:
           file: services/chat-service/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-chat-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-chat-service:latest
+            ghcr.io/fuzeone/fuzefront-chat-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-chat-service:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -342,8 +342,8 @@ jobs:
           file: services/notification-service/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-notification-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-notification-service:latest
+            ghcr.io/fuzeone/fuzefront-notification-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-notification-service:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -364,8 +364,8 @@ jobs:
           file: services/selection-list-service/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-selection-list-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-selection-list-service:latest
+            ghcr.io/fuzeone/fuzefront-selection-list-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-selection-list-service:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -388,8 +388,8 @@ jobs:
           file: services/config-service/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-config-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-config-service:latest
+            ghcr.io/fuzeone/fuzefront-config-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-config-service:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -412,8 +412,8 @@ jobs:
           file: services/devportal-service/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-devportal-service:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-devportal-service:latest
+            ghcr.io/fuzeone/fuzefront-devportal-service:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-devportal-service:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -431,8 +431,8 @@ jobs:
             VITE_HUB_API_URL=https://app.fuzefront.com
             VITE_PUBLIC_URL=https://app.fuzefront.com
           tags: |
-            ghcr.io/izzywdev/fuzefront-clock-app:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-clock-app:latest
+            ghcr.io/fuzeone/fuzefront-clock-app:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-clock-app:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -457,8 +457,8 @@ jobs:
           file: fuzefront-website/frontend/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-website-frontend:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-website-frontend:latest
+            ghcr.io/fuzeone/fuzefront-website-frontend:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-website-frontend:latest
           cache-from: type=gha,scope=website-frontend
           cache-to: type=gha,mode=max,scope=website-frontend
 
@@ -473,8 +473,8 @@ jobs:
           file: fuzefront-website/backend/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-website-backend:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-website-backend:latest
+            ghcr.io/fuzeone/fuzefront-website-backend:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-website-backend:latest
           cache-from: type=gha,scope=website-backend
           cache-to: type=gha,mode=max,scope=website-backend
 
@@ -499,8 +499,8 @@ jobs:
           file: devportal-frontend/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzefront-devportal-frontend:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-devportal-frontend:latest
+            ghcr.io/fuzeone/fuzefront-devportal-frontend:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-devportal-frontend:latest
           cache-from: type=gha,scope=devportal-frontend
           cache-to: type=gha,mode=max,scope=devportal-frontend
 
@@ -604,24 +604,24 @@ jobs:
                 next
               }
             }
-            /repository: ghcr\.io\/izzywdev\/fuzefront-backend\r?$/ { hot=1 }
-            /repository: ghcr\.io\/izzywdev\/fuzefront-frontend\r?$/ { hot=1 }
-            security == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-security-service\r?$/ { hot=1 }
-            apps == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-applications-service\r?$/ { hot=1 }
-            clock == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-clock-app\r?$/ { hot=1 }
-            email == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-email-service\r?$/ { hot=1 }
-            sms == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-sms-service\r?$/ { hot=1 }
-            billing == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-billing-service\r?$/ { hot=1 }
-            prov == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-provisioning-service\r?$/ { hot=1 }
-            chat == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-chat-service\r?$/ { hot=1 }
-            notif == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-notification-service\r?$/ { hot=1 }
-            payment == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-payment-service\r?$/ { hot=1 }
-            selection_list == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-selection-list-service\r?$/ { hot=1 }
-            config_service == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-config-service\r?$/ { hot=1 }
-            website_frontend == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-website-frontend\r?$/ { hot=1 }
-            website_backend == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-website-backend\r?$/ { hot=1 }
-            devportal_service == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-devportal-service\r?$/ { hot=1 }
-            devportal_frontend == 1 && /repository: ghcr\.io\/izzywdev\/fuzefront-devportal-frontend\r?$/ { hot=1 }
+            /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-backend\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-frontend\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            security == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-security-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            apps == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-applications-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            clock == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-clock-app\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            email == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-email-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            sms == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-sms-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            billing == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-billing-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            prov == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-provisioning-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            chat == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-chat-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            notif == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-notification-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            payment == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-payment-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            selection_list == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-selection-list-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            config_service == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-config-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            website_frontend == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-website-frontend\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            website_backend == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-website-backend\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            devportal_service == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-devportal-service\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
+            devportal_frontend == 1 && /repository: ghcr\.io\/(izzywdev|fuzeone)\/fuzefront-devportal-frontend\r?$/ { hot=1; sub(/ghcr\.io\/izzywdev\//, "ghcr.io/fuzeone/") }
             { print }
             END { print n+0 > "/tmp/bump-count" }
           ' /tmp/vp-current.yaml > /tmp/vp-new.yaml
