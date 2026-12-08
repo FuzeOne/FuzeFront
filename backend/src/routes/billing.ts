@@ -479,16 +479,18 @@ async function forward(
   } catch (err) {
     const ax = err as AxiosError
     // Connection refused / DNS / timeout — the service is unreachable.
-    // Collapse CR/LF from every dynamic value before logging so externally
-    // controlled input can't inject/forge log records. The barrier is written as
-    // two SINGLE-CHARACTER global replaces on purpose: CodeQL's js/log-injection
-    // sanitizer matches a global replace whose pattern has a constant matched
-    // string, so a quantified character class (`/[\r\n]+/g`) is NOT recognized
-    // as a barrier even though it strips the same characters — that form left
-    // this call site flagged. The constant format string below covers
-    // js/tainted-format-string / semgrep unsafe-formatstring.
-    const oneLine = (v: unknown) =>
-      String(v).replace(/\r/g, ' ').replace(/\n/g, ' ')
+    // Escape every dynamic value before logging so externally controlled input
+    // can't inject/forge log records. The barrier is JSON.stringify, NOT a chain
+    // of replace() calls: the comment that used to sit here claimed CodeQL's
+    // js/log-injection sanitizer "matches a global replace whose pattern has a
+    // constant matched string", and that two single-character replaces therefore
+    // worked where a character class did not. Measured on CodeQL 2.27.3, both
+    // forms are flagged — the distinction was imaginary and this call site stayed
+    // flagged. JSON.stringify is the only accepted barrier, and it escapes CR,
+    // LF, tab and every other C0 control character instead of just CR/LF. See
+    // `oneLine` in backend/src/middleware/auth.ts. The constant format string
+    // below covers js/tainted-format-string / semgrep unsafe-formatstring.
+    const oneLine = (v: unknown) => JSON.stringify(String(v)).slice(1, -1)
     console.error(
       '[billing-proxy] upstream error for %s %s: %s',
       oneLine(req.method),

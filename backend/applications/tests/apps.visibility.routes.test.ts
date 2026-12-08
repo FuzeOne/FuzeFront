@@ -73,6 +73,7 @@ beforeAll(async () => {
     t.string('name')
     t.string('url')
     t.boolean('is_active')
+    t.string('status').notNullable().defaultTo('activated')
     t.string('visibility')
     t.string('organization_id')
     t.string('created_by_user_id')
@@ -96,6 +97,16 @@ beforeAll(async () => {
     row('org-b-priv', 'private', ORG_B, 'someone'),
   ])
   await db('apps').insert({ ...row('inactive', 'public', ORG_A, null), is_active: false })
+  // The FuzeService-twice shape: a row a migration SUSPENDED by status only,
+  // leaving the legacy is_active flag true (013 did exactly this to
+  // 'fuzeservice'). Public and org-owned so every caller would otherwise see it.
+  await db('apps').insert({
+    ...row('suspended-but-is-active', 'public', ORG_A, null),
+    status: 'suspended',
+  })
+  // A legacy-created row: is_active true, lifecycle never advanced past the
+  // column default. Not suspended, so it must keep appearing.
+  await db('apps').insert({ ...row('legacy-registered', 'public', ORG_B, null), status: 'registered' })
 })
 afterAll(async () => {
   await db.destroy()
@@ -105,14 +116,14 @@ describe.each(['/api/apps', '/api/apps/health'])('GET %s visibility scope', path
   it('flag OFF: public/marketplace + own-org organization/private; NEVER another org', async () => {
     mockCaller = caller()
     expect(await names(path)).toEqual(
-      ['market', 'org-a-org', 'org-a-priv-mine', 'org-a-priv-other', 'pub'].sort()
+      ['legacy-registered', 'market', 'org-a-org', 'org-a-priv-mine', 'org-a-priv-other', 'pub'].sort()
     )
   })
 
   it('flag ON: private narrows to the creator; organization stays org-wide', async () => {
     mockCaller = caller({ privateOwnerOnly: true, ownedOrgIds: [] })
     expect(await names(path)).toEqual(
-      ['market', 'org-a-org', 'org-a-priv-mine', 'pub'].sort()
+      ['legacy-registered', 'market', 'org-a-org', 'org-a-priv-mine', 'pub'].sort()
     )
   })
 
@@ -125,22 +136,31 @@ describe.each(['/api/apps', '/api/apps/health'])('GET %s visibility scope', path
       ownedOrgIds: [ORG_A],
     })
     expect(await names(path)).toEqual(
-      ['market', 'org-a-org', 'org-a-priv-mine', 'org-a-priv-other', 'pub'].sort()
+      ['legacy-registered', 'market', 'org-a-org', 'org-a-priv-mine', 'org-a-priv-other', 'pub'].sort()
     )
   })
 
   it('a caller with no orgs sees only public/marketplace', async () => {
     mockCaller = caller({ organizationIds: [] })
-    expect(await names(path)).toEqual(['market', 'pub'])
+    expect(await names(path)).toEqual(['legacy-registered', 'market', 'pub'])
   })
 
   it('platform admin sees all ACTIVE apps', async () => {
     mockCaller = caller({ isPlatformAdmin: true, privateOwnerOnly: true, ownedOrgIds: [] })
     expect(await names(path)).toEqual(
       [
-        'market', 'org-a-org', 'org-a-priv-mine', 'org-a-priv-other',
+        'legacy-registered', 'market', 'org-a-org', 'org-a-priv-mine', 'org-a-priv-other',
         'org-b-org', 'org-b-priv', 'pub',
       ].sort()
     )
+  })
+
+  it('never lists a SUSPENDED row, even with legacy is_active still true (FuzeService twice)', async () => {
+    // Platform admin bypasses every visibility branch, so only the lifecycle
+    // clause can exclude it; checked for an ordinary member too.
+    for (const c of [caller({ isPlatformAdmin: true }), caller()]) {
+      mockCaller = c
+      expect(await names(path)).not.toContain('suspended-but-is-active')
+    }
   })
 })

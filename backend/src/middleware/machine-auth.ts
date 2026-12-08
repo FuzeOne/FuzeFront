@@ -52,9 +52,10 @@ declare global {
  * (content preserved) and the result is length-capped.
  */
 function sanitizeForLog(value: unknown): string {
-  return String(value ?? '')
-    .replace(/\r/g, '\\r')
-    .replace(/\n/g, '\\n')
+  // JSON.stringify is the only barrier js/log-injection accepts, and it escapes
+  // every control character. See `oneLine` in backend/src/middleware/auth.ts.
+  return JSON.stringify(String(value ?? ''))
+    .slice(1, -1)
     .replace(/\p{Cc}/gu, ' ')
     .slice(0, 200)
 }

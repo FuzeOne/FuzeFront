@@ -1,6 +1,6 @@
 name: MCP gateway image
 
-# Builds and publishes ghcr.io/izzywdev/fuze-mcp-gateway.
+# Builds and publishes ghcr.io/fuzeone/fuze-mcp-gateway.
 #
 # WHY THIS EXISTS: every product in the family deploys its OWN MCP pod running
 # this one image, configured with that product's OpenAPI document. Several
@@ -151,16 +151,16 @@ jobs:
           file: packages/mcp-gateway/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           tags: |
-            ghcr.io/izzywdev/fuze-mcp-gateway:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuze-mcp-gateway:latest
-            ${{ inputs.tag && format('ghcr.io/izzywdev/fuze-mcp-gateway:{0}', inputs.tag) || '' }}
+            ghcr.io/fuzeone/fuze-mcp-gateway:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuze-mcp-gateway:latest
+            ${{ inputs.tag && format('ghcr.io/fuzeone/fuze-mcp-gateway:{0}', inputs.tag) || '' }}
           cache-from: type=gha,scope=mcp-gateway
           cache-to: type=gha,mode=max,scope=mcp-gateway
 
       - name: Report
         if: github.event_name != 'pull_request'
         run: |
-          echo "::notice::Published ghcr.io/izzywdev/fuze-mcp-gateway:${{ steps.tag.outputs.sha }}"
+          echo "::notice::Published ghcr.io/fuzeone/fuze-mcp-gateway:${{ steps.tag.outputs.sha }}"
           echo "Products can now set mcp.enabled=true with image.tag=${{ steps.tag.outputs.sha }}" >> "$GITHUB_STEP_SUMMARY"
 
   # After each successful master-push build, open a PR that pins the new :sha tag
@@ -196,9 +196,11 @@ jobs:
               content = open(path).read()
               # Match the fuze-mcp-gateway repository line, optional comment lines,
               # then the tag: line — updates only this image, not other services.
+              # Accepts the pre-org-move owner too and rewrites it, so the first
+              # bump after the izzywdev → FuzeOne move also switches the repository.
               updated = re.sub(
-                  r'(repository: ghcr\.io/izzywdev/fuze-mcp-gateway\n(?:[ \t]*#[^\n]*\n)*[ \t]+tag: )"[^"]*"',
-                  f'\\g<1>"{sha}"',
+                  r'repository: ghcr\.io/(?:izzywdev|fuzeone)/fuze-mcp-gateway(\n(?:[ \t]*#[^\n]*\n)*[ \t]+tag: )"[^"]*"',
+                  f'repository: ghcr.io/fuzeone/fuze-mcp-gateway\\g<1>"{sha}"',
                   content,
               )
               open(path, 'w').write(updated)
@@ -223,7 +225,7 @@ jobs:
             --title "chore(mcp-gateway): pin mcp-gateway image to ${NEW_SHA}" \
             --body "Auto-update from \`mcp-gateway-image.yml\` after the image was built and published to GHCR.
 
-          Image: \`ghcr.io/izzywdev/fuze-mcp-gateway:${NEW_SHA}\`
+          Image: \`ghcr.io/fuzeone/fuze-mcp-gateway:${NEW_SHA}\`
           Built from commit: \`${GITHUB_SHA}\`
 
           Both \`values.yaml\` (dev default) and \`values-prod.yaml\` (Argo/prod) are updated. Argo will sync the new tag to the cluster on merge.
