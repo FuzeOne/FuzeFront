@@ -322,7 +322,7 @@ function ExternalReportLink({ spec }: { spec: SpecRecord }) {
   return (
     <a
       data-action="report-to-source-repo"
-      href={`https://github.com/izzywdev/FuzeFront/issues/new?title=${encodeURIComponent(`Invalid OpenAPI spec: ${spec.repo}/${spec.service}`)}`}
+      href={`https://github.com/FuzeOne/FuzeFront/issues/new?title=${encodeURIComponent(`Invalid OpenAPI spec: ${spec.repo}/${spec.service}`)}`}
       target="_blank"
       rel="noopener noreferrer"
       style={{ fontSize: 'var(--text-sm)', color: 'var(--accent-color)' }}

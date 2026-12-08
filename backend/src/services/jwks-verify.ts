@@ -6,7 +6,7 @@
  * (unlike `machine-identity.ts`'s `introspectMachineToken`, which calls
  * Authentik's `/introspect/` endpoint on every check).
  *
- * Part of izzywdev/FuzeFront#648 (platform S2S identity foundation), which asks
+ * Part of FuzeOne/FuzeFront#648 (platform S2S identity foundation), which asks
  * for "the JWT issued by Authentik can be validated in a consuming service using
  * the published JWKS". Gated OFF by default behind
  * `fuzefront.platform.s2s-jwks-auth` (src/utils/s2sJwksFlag.ts) — see that file's

@@ -146,7 +146,7 @@ claim(
 )
 
 // The required set itself, because CLAUDE.md quotes it in full. Verified equal to the
-// live ruleset (`gh api repos/izzywdev/FuzeFront/rules/branches/master`) on 2026-10-26;
+// live ruleset (`gh api repos/FuzeOne/FuzeFront/rules/branches/master`) on 2026-10-26;
 // required-checks.json is the in-repo mirror a CI job can read without a token.
 // SET EQUALITY, BOTH DIRECTIONS, over the ONE sentence that enumerates the set.
 // The first version asked only "does CLAUDE.md contain this context's name anywhere",
