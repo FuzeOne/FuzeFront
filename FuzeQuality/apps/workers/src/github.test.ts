@@ -169,7 +169,7 @@ describe('GitHub workflow artifact evidence', () => {
     }))
 
     const result = githubWorkflowArtifactEvidence({
-      owner: 'izzywdev',
+      owner: 'FuzeOne',
       name: 'FuzeFront',
       runId: '4242',
       attempt: 1,
@@ -189,7 +189,7 @@ describe('GitHub workflow artifact evidence', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ run_attempt: 1, run_started_at: '2026-10-18T04:00:00.000Z' }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ unexpected: 'secret body' }), { status: 200 }))
     await expect(githubWorkflowArtifactEvidence({
-      owner: 'izzywdev', name: 'FuzeFront', runId: '4242', installationId: '1234',
+      owner: 'FuzeOne', name: 'FuzeFront', runId: '4242', installationId: '1234',
       attempt: 1,
       tokenProvider: async () => 'secret', fetcher,
     })).rejects.toMatchObject({
@@ -212,7 +212,7 @@ describe('GitHub workflow artifact evidence', () => {
     ] }), { status: 200 }))
 
     await expect(githubWorkflowArtifactEvidence({
-      owner: 'izzywdev',
+      owner: 'FuzeOne',
       name: 'FuzeFront',
       runId: '4242',
       attempt: 1,
@@ -250,7 +250,7 @@ describe('GitHub workflow artifact evidence', () => {
       ] }), { status: 200 }))
 
     await expect(githubWorkflowArtifactEvidence({
-      owner: 'izzywdev', name: 'FuzeFront', runId: '4242', attempt: 2, installationId: '1234',
+      owner: 'FuzeOne', name: 'FuzeFront', runId: '4242', attempt: 2, installationId: '1234',
       tokenProvider: async () => 'secret', fetcher,
     })).resolves.toEqual({
       truncated: false,
@@ -282,7 +282,7 @@ describe('GitHub workflow artifact evidence', () => {
       ] }), { status: 200 }))
 
     const result = await githubWorkflowArtifactEvidence({
-      owner: 'izzywdev', name: 'FuzeFront', runId: '4242', installationId: '1234',
+      owner: 'FuzeOne', name: 'FuzeFront', runId: '4242', installationId: '1234',
       attempt: 1,
       tokenProvider: async () => 'secret', fetcher,
     })
@@ -305,7 +305,7 @@ describe('GitHub workflow artifact evidence', () => {
       .mockImplementation(async () => new Response(JSON.stringify({ total_count: 1001, artifacts }), { status: 200 }))
 
     const result = await githubWorkflowArtifactEvidence({
-      owner: 'izzywdev', name: 'FuzeFront', runId: '4242', installationId: '1234',
+      owner: 'FuzeOne', name: 'FuzeFront', runId: '4242', installationId: '1234',
       attempt: 1,
       tokenProvider: async () => 'secret', fetcher,
     })
@@ -317,7 +317,7 @@ describe('GitHub workflow artifact evidence', () => {
   it('rejects invalid run identity before requesting an installation token', async () => {
     const tokenProvider = vi.fn(async () => 'secret')
     await expect(githubWorkflowArtifactEvidence({
-      owner: 'izzywdev', name: 'FuzeFront', runId: '../42', installationId: '1234', tokenProvider,
+      owner: 'FuzeOne', name: 'FuzeFront', runId: '../42', installationId: '1234', tokenProvider,
       attempt: 1,
     })).rejects.toThrow('Invalid GitHub Actions run ID')
     expect(tokenProvider).not.toHaveBeenCalled()

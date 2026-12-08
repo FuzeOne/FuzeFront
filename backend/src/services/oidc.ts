@@ -12,7 +12,10 @@ import { mintId, toUuid } from '@izzywdev/fuzefront-identity';
 // character class): CodeQL js/log-injection only treats a replace() with a
 // constant matched string as a sanitiser barrier. Same helper/convention as
 // src/middleware/auth.ts and src/utils/permit/*.
-const oneLine = (v: unknown) => String(v).replace(/\r/g, ' ').replace(/\n/g, ' ');
+// JSON.stringify is the only form CodeQL's js/log-injection accepts as a
+// sanitiser barrier, and it escapes every control character rather than only
+// CR/LF. See the note on `oneLine` in backend/src/middleware/auth.ts.
+const oneLine = (v: unknown) => JSON.stringify(String(v)).slice(1, -1);
 
 interface OIDCConfig {
   issuerUrl: string;
