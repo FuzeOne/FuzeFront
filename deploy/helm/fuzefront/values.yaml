@@ -500,8 +500,8 @@ mcp:
   port: 8081
   image:
     repository: ghcr.io/fuzeone/fuze-mcp-gateway
-    # Published by .github/workflows/mcp-gateway-image.yml. Verified present in
-    # GHCR (digest sha256:442078552b16112f007323085a28bdc17c1eb67b0c7eec37cd670f094352c3de).
+    # Published by .github/workflows/mcp-gateway-image.yml (run 48161463564 pushed
+    # ghcr.io/fuzeone/fuze-mcp-gateway:cfa4b4a8918c).
     # `0.1.0` was NEVER published despite several charts referencing it — do not
     # reintroduce it.
     tag: "cfa4b4a8918c"

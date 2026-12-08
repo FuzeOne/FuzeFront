@@ -4,7 +4,7 @@ MCP SSE gateway for the selection-list-service.
 
 Exposes the selection-list API surface as MCP tools so AI agents in the Fuze
 family can look up, create, and manage selection-list data programmatically.
-The gateway uses the same shared `ghcr.io/izzywdev/fuze-mcp-gateway` image as
+The gateway uses the same shared `ghcr.io/fuzeone/fuze-mcp-gateway` image as
 the app-registry gateway (mcp-gateway.yaml) — nothing service-specific lives in
 that image. What makes this pod "the selection-list gateway" is the two mounted
 files: the selection-list OpenAPI spec (a copy of
