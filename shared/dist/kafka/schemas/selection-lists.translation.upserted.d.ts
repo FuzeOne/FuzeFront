@@ -41,10 +41,10 @@ export declare const selectionListsTranslationTargetV1: z.ZodDiscriminatedUnion<
  * `list.updated` / `item.updated`, never here.
  */
 export declare const selectionListsTranslationUpsertedSchemaV1: z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     listId: z.ZodString;
     listRevision: z.ZodNumber;
-    eventId: z.ZodString;
     actor: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"user">;
         userId: z.ZodString;
@@ -102,10 +102,10 @@ export declare const selectionListsTranslationUpsertedSchemaV1: z.ZodObject<{
         itemCode: string;
     }>]>;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -129,10 +129,10 @@ export declare const selectionListsTranslationUpsertedSchemaV1: z.ZodObject<{
         itemCode: string;
     };
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;

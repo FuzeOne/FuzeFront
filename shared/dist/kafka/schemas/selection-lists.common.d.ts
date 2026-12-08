@@ -192,9 +192,9 @@ export declare const slListSnapshotV1: z.ZodObject<{
     createdAt: z.ZodString;
     updatedAt: z.ZodString;
 }, "strip", z.ZodTypeAny, {
+    status: "active" | "archived";
     key: string;
     name: string;
-    status: "active" | "archived";
     listId: string;
     sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
     description: string | null;
@@ -214,9 +214,9 @@ export declare const slListSnapshotV1: z.ZodObject<{
         forkedAt: string;
     } | null | undefined;
 }, {
+    status: "active" | "archived";
     key: string;
     name: string;
-    status: "active" | "archived";
     listId: string;
     sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
     description: string | null;
@@ -267,8 +267,8 @@ export declare const slItemSnapshotV1: z.ZodObject<{
     createdAt: z.ZodString;
     updatedAt: z.ZodString;
 }, "strip", z.ZodTypeAny, {
-    status: "active" | "archived";
     code: string;
+    status: "active" | "archived";
     description: string | null;
     seed: {
         source: string;
@@ -283,8 +283,8 @@ export declare const slItemSnapshotV1: z.ZodObject<{
     sortOrder: number;
     originItemId?: string | null | undefined;
 }, {
-    status: "active" | "archived";
     code: string;
+    status: "active" | "archived";
     description: string | null;
     seed: {
         source: string;
@@ -330,10 +330,10 @@ export declare const slListEventBaseV1: z.ZodObject<{
     listKey: z.ZodString;
     listRevision: z.ZodNumber;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -344,10 +344,10 @@ export declare const slListEventBaseV1: z.ZodObject<{
     };
     listKey: string;
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -663,6 +663,7 @@ export declare const selectionListSeedPackSchemaV1: z.ZodEffects<z.ZodObject<{
         visibility?: "platform" | "private" | "org" | undefined;
     }>, "many">;
 }, "strict", z.ZodTypeAny, {
+    version: number;
     packKey: string;
     lists: {
         key: string;
@@ -686,9 +687,9 @@ export declare const selectionListSeedPackSchemaV1: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         visibility?: "platform" | "private" | "org" | undefined;
     }[];
-    version: number;
     appliesTo: ("organization" | "platform" | "personal")[];
 }, {
+    version: number;
     packKey: string;
     lists: {
         key: string;
@@ -712,9 +713,9 @@ export declare const selectionListSeedPackSchemaV1: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         visibility?: "platform" | "private" | "org" | undefined;
     }[];
-    version: number;
     appliesTo: ("organization" | "platform" | "personal")[];
 }>, {
+    version: number;
     packKey: string;
     lists: {
         key: string;
@@ -738,9 +739,9 @@ export declare const selectionListSeedPackSchemaV1: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         visibility?: "platform" | "private" | "org" | undefined;
     }[];
-    version: number;
     appliesTo: ("organization" | "platform" | "personal")[];
 }, {
+    version: number;
     packKey: string;
     lists: {
         key: string;
@@ -764,7 +765,6 @@ export declare const selectionListSeedPackSchemaV1: z.ZodEffects<z.ZodObject<{
         }[] | undefined;
         visibility?: "platform" | "private" | "org" | undefined;
     }[];
-    version: number;
     appliesTo: ("organization" | "platform" | "personal")[];
 }>;
 export type SelectionListSeedPackV1 = z.infer<typeof selectionListSeedPackSchemaV1>;
@@ -785,11 +785,11 @@ export declare const slSeedPackRefV1: z.ZodObject<{
     key: z.ZodString;
     version: z.ZodNumber;
 }, "strip", z.ZodTypeAny, {
-    key: string;
     version: number;
+    key: string;
 }, {
-    key: string;
     version: number;
+    key: string;
 }>;
 /** Fields shared by seed.completed and seed.failed. */
 export declare const slSeedOutcomeBaseV1: z.ZodObject<{
@@ -814,40 +814,40 @@ export declare const slSeedOutcomeBaseV1: z.ZodObject<{
         key: z.ZodString;
         version: z.ZodNumber;
     }, "strip", z.ZodTypeAny, {
-        key: string;
         version: number;
+        key: string;
     }, {
-        key: string;
         version: number;
+        key: string;
     }>;
     trigger: z.ZodEnum<["org-created", "app-installed", "app-upgraded", "backfill", "manual"]>;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     source: {
         app: string;
         service: string;
     };
-    eventId: string;
     requestId: string | null;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     userId?: string | undefined;
 }, {
+    eventId: string;
     organizationId: string;
     source: {
         app: string;
         service: string;
     };
-    eventId: string;
     requestId: string | null;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     userId?: string | undefined;

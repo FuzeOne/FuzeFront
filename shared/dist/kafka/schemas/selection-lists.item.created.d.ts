@@ -1,10 +1,10 @@
 import { z } from 'zod';
 /** `selection-lists.item.created` — an item was added to a list (by a user or by seeding). */
 export declare const selectionListsItemCreatedSchemaV1: z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     listId: z.ZodString;
     listRevision: z.ZodNumber;
-    eventId: z.ZodString;
     actor: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"user">;
         userId: z.ZodString;
@@ -55,8 +55,8 @@ export declare const selectionListsItemCreatedSchemaV1: z.ZodObject<{
         createdAt: z.ZodString;
         updatedAt: z.ZodString;
     }, "strip", z.ZodTypeAny, {
-        status: "active" | "archived";
         code: string;
+        status: "active" | "archived";
         description: string | null;
         seed: {
             source: string;
@@ -71,8 +71,8 @@ export declare const selectionListsItemCreatedSchemaV1: z.ZodObject<{
         sortOrder: number;
         originItemId?: string | null | undefined;
     }, {
-        status: "active" | "archived";
         code: string;
+        status: "active" | "archived";
         description: string | null;
         seed: {
             source: string;
@@ -88,10 +88,10 @@ export declare const selectionListsItemCreatedSchemaV1: z.ZodObject<{
         originItemId?: string | null | undefined;
     }>;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -102,8 +102,8 @@ export declare const selectionListsItemCreatedSchemaV1: z.ZodObject<{
     };
     listKey: string;
     item: {
-        status: "active" | "archived";
         code: string;
+        status: "active" | "archived";
         description: string | null;
         seed: {
             source: string;
@@ -119,10 +119,10 @@ export declare const selectionListsItemCreatedSchemaV1: z.ZodObject<{
         originItemId?: string | null | undefined;
     };
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -133,8 +133,8 @@ export declare const selectionListsItemCreatedSchemaV1: z.ZodObject<{
     };
     listKey: string;
     item: {
-        status: "active" | "archived";
         code: string;
+        status: "active" | "archived";
         description: string | null;
         seed: {
             source: string;

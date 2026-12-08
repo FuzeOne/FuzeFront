@@ -50,11 +50,11 @@ export declare const selectionListsSeedRequestedSchemaV1: z.ZodEffects<z.ZodObje
         /** Monotonic content version. A version's content is immutable once applied. */
         version: z.ZodNumber;
     }, "strict", z.ZodTypeAny, {
-        key: string;
         version: number;
+        key: string;
     }, {
-        key: string;
         version: number;
+        key: string;
     }>;
     trigger: z.ZodEnum<["org-created", "app-installed", "app-upgraded", "backfill", "manual"]>;
     attestation: z.ZodObject<{
@@ -196,8 +196,8 @@ export declare const selectionListsSeedRequestedSchemaV1: z.ZodEffects<z.ZodObje
     requestId: string;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     attestation: {
@@ -236,8 +236,8 @@ export declare const selectionListsSeedRequestedSchemaV1: z.ZodEffects<z.ZodObje
     requestId: string;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     attestation: {
@@ -276,8 +276,8 @@ export declare const selectionListsSeedRequestedSchemaV1: z.ZodEffects<z.ZodObje
     requestId: string;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     attestation: {
@@ -316,8 +316,8 @@ export declare const selectionListsSeedRequestedSchemaV1: z.ZodEffects<z.ZodObje
     requestId: string;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     attestation: {

@@ -19,6 +19,7 @@ export declare const SELECTION_LIST_SEED_LIST_ACTIONS: readonly ["created", "upd
  * request was applied atomically; there is no partial success.
  */
 export declare const selectionListsSeedCompletedSchemaV1: z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     userId: z.ZodOptional<z.ZodString>;
     source: z.ZodObject<{
@@ -31,18 +32,17 @@ export declare const selectionListsSeedCompletedSchemaV1: z.ZodObject<{
         app: string;
         service: string;
     }>;
-    eventId: z.ZodString;
     requestId: z.ZodNullable<z.ZodString>;
     scope: z.ZodEnum<["org", "user"]>;
     pack: z.ZodObject<{
         key: z.ZodString;
         version: z.ZodNumber;
     }, "strip", z.ZodTypeAny, {
-        key: string;
         version: number;
+        key: string;
     }, {
-        key: string;
         version: number;
+        key: string;
     }>;
     trigger: z.ZodEnum<["org-created", "app-installed", "app-upgraded", "backfill", "manual"]>;
     outcome: z.ZodEnum<["applied", "upgraded", "already-applied", "superseded"]>;
@@ -75,12 +75,12 @@ export declare const selectionListsSeedCompletedSchemaV1: z.ZodObject<{
         itemsSkipped: number;
     }>, "many">;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     source: {
         app: string;
         service: string;
     };
-    eventId: string;
     lists: {
         key: string;
         listId: string | null;
@@ -93,20 +93,20 @@ export declare const selectionListsSeedCompletedSchemaV1: z.ZodObject<{
     requestId: string | null;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     outcome: "applied" | "upgraded" | "already-applied" | "superseded";
     appliedVersion: number;
     userId?: string | undefined;
 }, {
+    eventId: string;
     organizationId: string;
     source: {
         app: string;
         service: string;
     };
-    eventId: string;
     lists: {
         key: string;
         listId: string | null;
@@ -119,8 +119,8 @@ export declare const selectionListsSeedCompletedSchemaV1: z.ZodObject<{
     requestId: string | null;
     scope: "user" | "org";
     pack: {
-        key: string;
         version: number;
+        key: string;
     };
     trigger: "org-created" | "app-installed" | "app-upgraded" | "backfill" | "manual";
     outcome: "applied" | "upgraded" | "already-applied" | "superseded";

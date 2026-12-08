@@ -17,10 +17,10 @@ import { z } from 'zod';
  * in the same transaction, each with its own `listRevision`.
  */
 export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     listId: z.ZodString;
     listRevision: z.ZodNumber;
-    eventId: z.ZodString;
     actor: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"user">;
         userId: z.ZodString;
@@ -87,10 +87,10 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
         createdAt: z.ZodString;
         updatedAt: z.ZodString;
     }, "strip", z.ZodTypeAny, {
-        name: string;
         status: "active" | "archived";
-        listId: string;
         key: string;
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {
@@ -109,10 +109,10 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
             forkedAt: string;
         } | null | undefined;
     }, {
-        name: string;
         status: "active" | "archived";
-        listId: string;
         key: string;
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {
@@ -134,11 +134,11 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     previousVisibility: z.ZodEnum<["private", "org", "platform"]>;
     visibility: z.ZodEnum<["private", "org", "platform"]>;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
     visibility: "platform" | "private" | "org";
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -149,10 +149,10 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     };
     listKey: string;
     list: {
-        name: string;
         status: "active" | "archived";
-        listId: string;
         key: string;
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {
@@ -173,11 +173,11 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     };
     previousVisibility: "platform" | "private" | "org";
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
     visibility: "platform" | "private" | "org";
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -188,10 +188,10 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     };
     listKey: string;
     list: {
-        name: string;
         status: "active" | "archived";
-        listId: string;
         key: string;
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {
@@ -212,11 +212,11 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     };
     previousVisibility: "platform" | "private" | "org";
 }>, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
     visibility: "platform" | "private" | "org";
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -227,10 +227,10 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     };
     listKey: string;
     list: {
-        name: string;
         status: "active" | "archived";
-        listId: string;
         key: string;
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {
@@ -251,11 +251,11 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     };
     previousVisibility: "platform" | "private" | "org";
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
     visibility: "platform" | "private" | "org";
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -266,10 +266,10 @@ export declare const selectionListsVisibilityChangedSchemaV1: z.ZodEffects<z.Zod
     };
     listKey: string;
     list: {
-        name: string;
         status: "active" | "archived";
-        listId: string;
         key: string;
+        name: string;
+        listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
         seed: {

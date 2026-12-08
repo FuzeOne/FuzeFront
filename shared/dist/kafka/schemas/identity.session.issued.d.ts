@@ -23,18 +23,18 @@ export declare const identitySessionIssuedSchemaV1: z.ZodObject<{
     issuedAt: z.ZodString;
 }, "strip", z.ZodTypeAny, {
     userId: string;
+    expiresAt: number;
     sessionId: string;
     tenantId: string | null;
     authMode: "legacy-hs256" | "oidc-jwks";
-    expiresAt: number;
     issuedAt: string;
     issuer?: string | null | undefined;
 }, {
     userId: string;
+    expiresAt: number;
     sessionId: string;
     tenantId: string | null;
     authMode: "legacy-hs256" | "oidc-jwks";
-    expiresAt: number;
     issuedAt: string;
     issuer?: string | null | undefined;
 }>;

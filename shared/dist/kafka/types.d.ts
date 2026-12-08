@@ -12,6 +12,12 @@ export declare const TOPICS: {
     readonly IDENTITY_ORG_DELETED: "identity.org.deleted";
     readonly IDENTITY_MEMBERSHIP_ADDED: "identity.membership.added";
     readonly IDENTITY_MEMBERSHIP_REMOVED: "identity.membership.removed";
+    readonly IDENTITY_INVITATION_CREATED: "identity.invitation.created";
+    readonly IDENTITY_INVITATION_ACCEPTED: "identity.invitation.accepted";
+    /**
+     * A tenant authorization decision changed. Consumers use this to invalidate
+     * derived grants/caches; it intentionally never carries a policy document.
+     */
     readonly IDENTITY_AUTHORIZATION_CHANGED: "identity.authorization.changed";
     readonly NOTIFY_EMAIL_REQUESTED: "notify.email.requested";
     readonly NOTIFY_EMAIL_STATUS: "notify.email.status";
@@ -57,3 +63,4 @@ export interface FuzeEvent<T = unknown> {
 }
 /** Returns the dead-letter queue topic name for a given topic */
 export declare function dlqTopic(topic: string): string;
+export * from './envelope';

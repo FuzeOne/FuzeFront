@@ -37,11 +37,11 @@ export declare const selectionListsAccessGrantedSchemaV1: z.ZodObject<{
     role: z.ZodEnum<["list-owner", "list-editor", "list-contributor", "list-translator", "list-viewer"]>;
     previousRole: z.ZodNullable<z.ZodEnum<["list-owner", "list-editor", "list-contributor", "list-translator", "list-viewer"]>>;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     userId: string;
     role: "list-owner" | "list-editor" | "list-contributor" | "list-translator" | "list-viewer";
     listId: string;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -53,11 +53,11 @@ export declare const selectionListsAccessGrantedSchemaV1: z.ZodObject<{
     listKey: string;
     previousRole: "list-owner" | "list-editor" | "list-contributor" | "list-translator" | "list-viewer" | null;
 }, {
+    eventId: string;
     organizationId: string;
     userId: string;
     role: "list-owner" | "list-editor" | "list-contributor" | "list-translator" | "list-viewer";
     listId: string;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;

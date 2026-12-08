@@ -34,10 +34,10 @@ export declare const selectionListsListDeletedSchemaV1: z.ZodObject<{
     listKey: z.ZodString;
     listRevision: z.ZodNumber;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -48,10 +48,10 @@ export declare const selectionListsListDeletedSchemaV1: z.ZodObject<{
     };
     listKey: string;
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
