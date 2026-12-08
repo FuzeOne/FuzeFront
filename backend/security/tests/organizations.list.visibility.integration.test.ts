@@ -20,6 +20,8 @@
 import request from 'supertest'
 import express from 'express'
 import { Client } from 'pg'
+import { parseId, toUuid } from '@izzywdev/fuzefront-identity'
+import { toWireId } from '../src/identity/serializer'
 
 const HOST = process.env.DB_HOST || 'localhost'
 const PORT = parseInt(process.env.DB_PORT || '5432')
@@ -160,8 +162,11 @@ async function listFor(userId: string, roles: string[] = ['user'], query = '') {
   }
 }
 
+// The list answers TypeID wire ids (`org_…`, FFRNT-185); decode back to the
+// storage uuid so assertions compare against the seeded rows. Comparing the
+// raw wire ids would make every `not.toContain(<uuid>)` pass vacuously.
 const ids = (body: { organizations: Array<{ id: string }> }) =>
-  body.organizations.map(o => o.id).sort()
+  body.organizations.map(o => toUuid(parseId('organization', o.id))).sort()
 
 async function pgReachable(): Promise<boolean> {
   const c = new Client({ host: HOST, port: PORT, user: USER, password: PASSWORD, database: 'postgres' })
@@ -319,7 +324,7 @@ describe('GET /api/organizations — direct-membership-only visibility (integrat
     it_('an employee (user-role marker) STILL sees root, plus their direct orgs', async () => {
       const body = await listFor(U_EMPLOYEE, ['employee'])
       expect(ids(body)).toEqual([ROOT_ORG_ID, ACME].sort())
-      expect(body.organizations.find(o => o.id === ROOT_ORG_ID)!.user_role).toBe('member')
+      expect(body.organizations.find(o => o.id === toWireId('organization', ROOT_ORG_ID))!.user_role).toBe('member')
     })
 
     it_('the legacy admin marker is staff too (same predicate as the shell)', async () => {
@@ -352,7 +357,7 @@ describe('GET /api/organizations — direct-membership-only visibility (integrat
     it_('still dedupes to one row per org at the highest role (FFRNT-378)', async () => {
       const body = await listFor(U_DUP)
       expect(body.organizations).toHaveLength(1)
-      expect(body.organizations[0]).toMatchObject({ id: ACME, user_role: 'owner' })
+      expect(body.organizations[0]).toMatchObject({ id: toWireId('organization', ACME), user_role: 'owner' })
       expect(body.pagination.total).toBe(1)
     })
 

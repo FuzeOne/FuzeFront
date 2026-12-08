@@ -32,11 +32,11 @@ export declare const selectionListsAccessRevokedSchemaV1: z.ZodObject<{
     /** The role that was revoked. */
     role: z.ZodEnum<["list-owner", "list-editor", "list-contributor", "list-translator", "list-viewer"]>;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     userId: string;
     role: "list-owner" | "list-editor" | "list-contributor" | "list-translator" | "list-viewer";
     listId: string;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -47,11 +47,11 @@ export declare const selectionListsAccessRevokedSchemaV1: z.ZodObject<{
     };
     listKey: string;
 }, {
+    eventId: string;
     organizationId: string;
     userId: string;
     role: "list-owner" | "list-editor" | "list-contributor" | "list-translator" | "list-viewer";
     listId: string;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;

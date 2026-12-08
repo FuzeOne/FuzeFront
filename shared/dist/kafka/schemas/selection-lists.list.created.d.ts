@@ -6,10 +6,10 @@ import { z } from 'zod';
  * can build its read model without calling back.
  */
 export declare const selectionListsListCreatedSchemaV1: z.ZodObject<{
+    eventId: z.ZodString;
     organizationId: z.ZodString;
     listId: z.ZodString;
     listRevision: z.ZodNumber;
-    eventId: z.ZodString;
     actor: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"user">;
         userId: z.ZodString;
@@ -76,9 +76,9 @@ export declare const selectionListsListCreatedSchemaV1: z.ZodObject<{
         createdAt: z.ZodString;
         updatedAt: z.ZodString;
     }, "strip", z.ZodTypeAny, {
+        status: "active" | "archived";
         key: string;
         name: string;
-        status: "active" | "archived";
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -98,9 +98,9 @@ export declare const selectionListsListCreatedSchemaV1: z.ZodObject<{
             forkedAt: string;
         } | null | undefined;
     }, {
+        status: "active" | "archived";
         key: string;
         name: string;
-        status: "active" | "archived";
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -121,10 +121,10 @@ export declare const selectionListsListCreatedSchemaV1: z.ZodObject<{
         } | null | undefined;
     }>;
 }, "strip", z.ZodTypeAny, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -135,9 +135,9 @@ export declare const selectionListsListCreatedSchemaV1: z.ZodObject<{
     };
     listKey: string;
     list: {
+        status: "active" | "archived";
         key: string;
         name: string;
-        status: "active" | "archived";
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
@@ -158,10 +158,10 @@ export declare const selectionListsListCreatedSchemaV1: z.ZodObject<{
         } | null | undefined;
     };
 }, {
+    eventId: string;
     organizationId: string;
     listId: string;
     listRevision: number;
-    eventId: string;
     actor: {
         type: "user";
         userId: string;
@@ -172,9 +172,9 @@ export declare const selectionListsListCreatedSchemaV1: z.ZodObject<{
     };
     listKey: string;
     list: {
+        status: "active" | "archived";
         key: string;
         name: string;
-        status: "active" | "archived";
         listId: string;
         sourceLocale: "en" | "es" | "fr" | "de" | "pt" | "ru" | "zh" | "ja" | "hi" | "ar" | "he";
         description: string | null;
