@@ -136,7 +136,7 @@ jobs:
           # interpreter. See deploy/scripts/check-job-interpreters.sh for the detail.
           #
           # Scope is now every shell-launched container in the rendered chart, not
-          # just the seed Job. First-party ghcr.io/izzywdev/* images are reported and
+          # just the seed Job. First-party ghcr.io/{izzywdev,fuzeone}/* images are reported and
           # skipped (pulling them needs auth; their bases are pinned by our
           # Dockerfiles). The script hard-errors rather than skipping if docker or
           # PyYAML is missing, and fails if the scan matches nothing.
