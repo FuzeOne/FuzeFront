@@ -44,8 +44,8 @@ global:
     # `tolerations` REPLACES this list rather than adding to it. A service pinned
     # to elastic simply does not need it.
     #
-    # Tracked in izzywdev/FuzeInfra#913; the matching FuzeInfra-side tolerations
-    # (longhorn, coredns, ARC controller, Argo CD) landed in izzywdev/FuzeInfra#921.
+    # Tracked in FuzeOne/FuzeInfra#913; the matching FuzeInfra-side tolerations
+    # (longhorn, coredns, ARC controller, Argo CD) landed in FuzeOne/FuzeInfra#921.
     tolerations:
       - key: fuzeinfra.io/durable
         operator: Equal
@@ -327,7 +327,7 @@ configMcp:
     pullPolicy: IfNotPresent
 
 # FuzeFront's per-product A2A pod (owner decision: one pod per product, not a
-# tenant row on the shared izzywdev/FuzeAgent `a2a-shared` server — see
+# tenant row on the shared FuzeOne/FuzeAgent `a2a-shared` server — see
 # docs/a2a/README.md and FuzeAgent's docs/a2a/per-product-pod.md, transcribed
 # here verbatim per that investigation's exact recipe). Runs the EXISTING
 # shared ghcr.io/izzywdev/fuzeagent-a2a image; this repo builds nothing new.
@@ -375,7 +375,7 @@ a2a:
     # `iss = https://app.fuzefront.com/application/o/` (no per-app slug); the
     # per-caller distinction is the `repo` claim, not the issuer. The callee's
     # A2A runtime validates `iss == oidcIssuerUrl` with STRICT equality
-    # (izzywdev/FuzeAgent agent-templates/a2a/runtime.py `_build_verifier` →
+    # (FuzeOne/FuzeAgent agent-templates/a2a/runtime.py `_build_verifier` →
     # `verify()`: explicit `claims["iss"] != auth.oidc_issuer_url` reject), so
     # the previous per-provider value silently rejected every A2A token even once
     # minting worked — the round-trip would stay 401. The human web-app OIDC
@@ -444,7 +444,7 @@ a2aDeploy:
 # making it serve.
 #
 # FuzeSocial also ships its own Ingress for the same path
-# (izzywdev/FuzeSocial deploy/helm/fuzesocial/templates/remote-ingress.yaml,
+# (FuzeOne/FuzeSocial deploy/helm/fuzesocial/templates/remote-ingress.yaml,
 # gated on federation.enabled which values-prod.yaml sets true). The two are not
 # in conflict: Traefik orders routers by RULE LENGTH, so that chart's
 # `/apps/fuzesocial` router outranks this `/apps` one and wins whenever it is
@@ -639,10 +639,27 @@ billingService:
   # (2026-06-30, 142 commits behind) while enabled: true, i.e. prod ran a
   # month-old billing image. The anchor exists as of this change, so the next
   # release DOES rewrite this tag — do not hand-pin it.
+  #
+  # EXCEPTION — this bump to ffa47b570ce2 IS a deliberate hand-pin (2026-11-03).
+  # The automated bump could not run: release.yml's "Prepare and merge checked
+  # GitOps PR" step (scripts/publish-release-gitops.sh) has failed on every run
+  # since 2026-10-27, so NO service tag has shipped since — the whole platform
+  # sat on the 2026-10-25 images. For billing that was an INCIDENT: dbe338ab82c8
+  # predates #1752 (f0de17a, "bind /health before Kafka connect"), so it does
+  # `await producer.connect()` BEFORE binding /health. On a restart around
+  # 2026-10-30 with Kafka briefly unreachable the pod never became Ready ->
+  # CrashLoopBackOff -> the ingress returned HTTP 503 for the Stripe webhook at
+  # /api/v1/billing/webhooks/stripe (Stripe threatened to disable the endpoint
+  # 2026-11-08). ffa47b570ce2 is the billing image release run 40559384599 built
+  # and pushed from master ffa47b57 (which CONTAINS #1752) — its build step
+  # succeeded; only the GitOps-publish step failed. This pins billing to that
+  # known-good, health-first image. The broken release step is tracked
+  # separately (it is platform-wide, not billing-specific); once it runs again a
+  # newer SHA supersedes this pin, which is fine.
   enabled: true
   image:
     repository: ghcr.io/izzywdev/fuzefront-billing-service
-    tag: dbe338ab82c8
+    tag: ffa47b570ce2
   # Enable the checkout payment path for the Mendys datasets marketplace:
   # product-key allowlist + currency/amount bounds (BILLING_PRODUCT_KEYS,
   # BILLING_PAYMENT_CURRENCIES, BILLING_PAYMENT_MAX_TOTAL_CENTS).
@@ -835,7 +852,7 @@ secret:
 # Access app "FuzeInfra Admin Services" (admin Zero-Trust) — the public platform
 # must not sit behind that. The CF tunnel ingress rule app.fuzefront.com ->
 # traefik.kube-system:80 + a proxied CNAME are FuzeInfra-owned (Terraform); see
-# izzywdev/FuzeInfra#43. Traefik host-matches on app.fuzefront.com, so this Ingress
+# FuzeOne/FuzeInfra#43. Traefik host-matches on app.fuzefront.com, so this Ingress
 # host must equal it.
 ingress:
   enabled: true

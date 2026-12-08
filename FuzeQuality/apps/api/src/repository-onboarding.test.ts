@@ -54,7 +54,7 @@ describe('FQ-18 repository access verification', () => {
   it('accepts successful read-only GitHub App responses with false legacy permission flags', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({
-        html_url: 'https://github.com/izzywdev/FuzeFront',
+        html_url: 'https://github.com/FuzeOne/FuzeFront',
         default_branch: 'master',
         private: false,
         permissions: { admin: false, push: false, pull: false },

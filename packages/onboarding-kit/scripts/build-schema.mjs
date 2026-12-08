@@ -76,7 +76,7 @@ const retarget = node => {
 
 const schema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
-  $id: 'https://github.com/izzywdev/FuzeFront/packages/onboarding-kit/manifest.schema.json',
+  $id: 'https://github.com/FuzeOne/FuzeFront/packages/onboarding-kit/manifest.schema.json',
   title: 'FuzeFront AppManifest',
   description:
     'GENERATED from services/app-registry-service/openapi.yaml by scripts/build-schema.mjs. Do not edit by hand.',

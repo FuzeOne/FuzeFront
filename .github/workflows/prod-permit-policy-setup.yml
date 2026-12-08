@@ -32,7 +32,9 @@ on:
 jobs:
   permit-policy-setup:
     name: 'Permit ABAC policy setup (${{ inputs.mode }})'
-    runs-on: fuzefront
+    runs-on:
+      group: high-priority-runner
+      labels: high-priority-runner
     timeout-minutes: 10
     environment: production
     permissions:

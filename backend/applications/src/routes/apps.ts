@@ -3,8 +3,9 @@ import { mintId, toUuid } from '@izzywdev/fuzefront-identity'
 import { db } from '../config/database'
 import { authenticateToken, requireRole } from '../middleware/auth'
 import { App } from '../types/shared'
-import { isPrefixedIdsEnabled } from '../identity/flags'
 import { prefixDtoIds } from '../identity/serializer'
+import { resolveCaller } from '../app-registry/caller'
+import { addOrgVisibilityBranches } from '../app-registry/service'
 import {
   ScopeLevel,
   enforceOrgInstallMode,
@@ -85,10 +86,30 @@ async function checkAppHealth(app: AppRow): Promise<boolean> {
   }
 }
 
+/**
+ * BOLA scope for the legacy list/health reads. Previously these returned EVERY
+ * active app (any org, any visibility) to any authenticated caller. They now
+ * apply the same read-visibility as app-registry list()/canRead: platform admin
+ * sees all; public/marketplace to everyone; `organization` to the caller's
+ * effective org set; `private` per the (flagged) private-owner-only rule.
+ * Fail closed: a caller-resolution failure propagates to the route's 500.
+ */
+async function visibleActiveApps(user: any) {
+  const caller = await resolveCaller(user)
+  const query = db('apps').where('is_active', true)
+  if (!caller.isPlatformAdmin) {
+    query.where((builder: any) => {
+      builder.whereIn('visibility', ['public', 'marketplace'])
+      addOrgVisibilityBranches(builder, caller)
+    })
+  }
+  return query.orderBy('name')
+}
+
 // GET /api/apps/health - Check health of all registered apps
 router.get('/health', authenticateToken, async (req: any, res) => {
   try {
-    const apps = await db('apps').where('is_active', true).orderBy('name')
+    const apps = await visibleActiveApps(req.user)
 
     const healthChecks = await Promise.all(
       apps.map(async (app: AppRow) => {
@@ -103,11 +124,9 @@ router.get('/health', authenticateToken, async (req: any, res) => {
       })
     )
 
-    const flagCtx = { orgId: req.user?.organizationId, userId: req.user?.id }
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
     res.json(
       healthChecks.map((item: any) =>
-        prefixDtoIds(item, prefixed, { id: 'app' })
+        prefixDtoIds(item, { id: 'app' })
       )
     )
   } catch (error) {
@@ -166,7 +185,7 @@ router.get('/', authenticateToken, async (req: any, res) => {
   try {
     const { healthyOnly } = req.query
 
-    const apps = await db('apps').where('is_active', true).orderBy('name')
+    const apps = await visibleActiveApps(req.user)
 
     // Get health status for all apps
     const appsWithHealth = await Promise.all(
@@ -218,8 +237,6 @@ router.get('/', authenticateToken, async (req: any, res) => {
       })
     )
 
-    const flagCtx = { orgId: req.user?.organizationId, userId: req.user?.id }
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
 
     // If healthyOnly is requested, filter by health status
     if (healthyOnly === 'true') {
@@ -227,13 +244,13 @@ router.get('/', authenticateToken, async (req: any, res) => {
       res.json(
         healthyApps.map((app: any) => {
           const { isHealthy, ...appWithoutHealth } = app
-          return prefixDtoIds(appWithoutHealth, prefixed, { id: 'app' })
+          return prefixDtoIds(appWithoutHealth, { id: 'app' })
         })
       )
     } else {
       res.json(
         appsWithHealth.map((app: any) =>
-          prefixDtoIds(app, prefixed, { id: 'app' })
+          prefixDtoIds(app, { id: 'app' })
         )
       )
     }
@@ -509,9 +526,7 @@ router.post(
         scopeLevel,
       }
 
-      const flagCtx = { orgId: req.user?.organizationId, userId: req.user?.id }
-      const prefixed = await isPrefixedIdsEnabled(flagCtx)
-      res.status(201).json(prefixDtoIds(newApp as any, prefixed, { id: 'app' }))
+      res.status(201).json(prefixDtoIds(newApp as any, { id: 'app' }))
     } catch (error: any) {
       console.error('Error creating app:', error)
 
@@ -746,11 +761,7 @@ router.put(
         defaultInstallPersonal: row.default_install_personal,
         defaultInstallOrg: row.default_install_org,
       }
-      const prefixed = await isPrefixedIdsEnabled({
-        orgId: req.user?.organizationId,
-        userId: req.user?.id,
-      })
-      res.json(prefixDtoIds(dto, prefixed, { id: 'app' }))
+      res.json(prefixDtoIds(dto, { id: 'app' }))
     } catch (error) {
       console.error('Error updating app:', error)
       res.status(500).json({ error: 'Failed to update app' })
@@ -911,9 +922,7 @@ router.post('/register', async (req: any, res) => {
       sanitizeForLog(name)
     )
 
-    const flagCtx = {}
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
-    res.status(201).json(prefixDtoIds(newApp as any, prefixed, { id: 'app' }))
+    res.status(201).json(prefixDtoIds(newApp as any, { id: 'app' }))
   } catch (error: any) {
     console.error('Error in self-registration:', error)
 
@@ -947,10 +956,9 @@ router.post('/register', async (req: any, res) => {
             isMarketplaceApproved: false,
             installCount: 0,
           }
-          const catchPrefixed = await isPrefixedIdsEnabled({})
           return res
             .status(200)
-            .json(prefixDtoIds(app as any, catchPrefixed, { id: 'app' }))
+            .json(prefixDtoIds(app as any, { id: 'app' }))
         }
       } catch (fetchError) {
         console.error('Error fetching existing app:', fetchError)
