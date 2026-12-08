@@ -402,6 +402,60 @@ The narrow, honest exceptions, and they must be *stated* rather than assumed:
 Everything else gets fixed. A finding without a fix or one of those three
 statements attached is unfinished work, not a deliverable.
 
+### "I couldn't read it" is not one of the three exceptions — delegate the exhaustive path
+
+**A blocked route is a reason to take another route, not a reason to report the
+block.** The first exception above is *"you genuinely cannot"* — and it is only
+genuine once the paths that do not need what you lack have been tried and have
+also failed. An unscoped token, a blocked host, a refused API: each closes ONE
+route. None of them closes the question.
+
+So when the main thread hits a wall, it does not stop and it does not grind:
+**it spawns an agent to pursue the exhaustive path in the background and carries
+on.** The main session stays on the relaxed path — the work that is not blocked
+— while the agent drills: a different API surface, the SARIF the scanners
+already upload, running the scanner locally with the CI-pinned version, a
+read-only workflow dispatched where the job token holds the scope, or scraping
+an authenticated page with a real browser. Report which routes closed and why;
+never offer an estimate in place of a measurement, and never let "the API said
+403" stand as the answer.
+
+This rule exists because the opposite happened here, and the cost was measured.
+A session reported `/code-scanning/alerts` as 403 and stopped at a partial
+inventory. An agent given the same question and told not to stop found, in one
+pass (measured 2026-12-08 — the counts below are a point-in-time record of that
+run, like the frozen records under `docs/`, not live governance numbers; re-run
+the scanners before quoting any of them):
+
+- A **CRITICAL** live exposure the alert triage had not reached at all —
+  `ENV DB_PASSWORD` and `ENV JWT_SECRET` with literal values baked into
+  `backend/Dockerfile`, in a public repo. Worse than a leak: an `ENV` default
+  means the variable is never *absent*, so a missing secret failed **open** on
+  a publicly-known key instead of refusing to start.
+- The reason nothing caught it: **no Trivy invocation in this repo enables the
+  misconfig scanner**, so 336 Dockerfile/Helm/K8s/Terraform findings are never
+  computed and never reach the Security tab — while `gate-dependency-scan` is
+  green and required, and therefore reads as covered.
+- That a claim repeated in three code comments — that CodeQL only accepts a
+  constant-match `replace()` as a log-injection barrier — is **false**. An
+  8-variant experiment showed `JSON.stringify` is the only barrier the query
+  accepts, which cleared 23 findings; the same form is independently stronger,
+  letting 0 of 9 control-character payloads through where the old one let 6.
+- That 121 Trivy rows are **18 package upgrades**, every one with a published
+  fix, and that dependency CVEs reach the Security tab through Trivy's SARIF
+  even though Dependabot is disabled.
+
+Two further rules follow from that list, both learned the hard way:
+
+- **Never hand a subagent your own dead end as a conclusion.** The brief for
+  that agent said the sanitiser class was unfixable and told it not to retry —
+  advice that was wrong, and that a less stubborn agent would have obeyed. Give
+  an agent the evidence and the measurements; let it re-derive the verdict.
+- **A green required check is not coverage.** Confirm what a scanner actually
+  computes, not that its job succeeded. `gate-dependency-scan` passing says
+  nothing about misconfigurations it never scanned, exactly as a vacuous
+  gitleaks config and a `gate-authz` ending in `|| true` said nothing before it.
+
 ## Session archive — spawn the hand-offs, show the links, archive
 
 When the user asks whether a session can be archived, do not answer with a "still open, but not here" list. Spawn **one new session per out-of-scope open item** (other-repo mirrors, post-merge verification, deferred scope), show them as `https://claude.ai/code/<session_id>` links with one line each, then archive the current session. Preconditions: this session's PRs are merged or closed and nothing is unpushed; defects in this session's own scope are fixed here, not spawned. Full policy: `governance/session-archive-policy.md`.
