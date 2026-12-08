@@ -545,7 +545,7 @@
       "renderVars": {
         "defaultBranch": "master",
         "baselineRef": "v1",
-        "repoName": "izzywdev/FuzeFront"
+        "repoName": "FuzeOne/FuzeFront"
       }
     },
     ".github/workflows/fuze-ci-autofix.yml": {
@@ -557,7 +557,7 @@
       "renderVars": {
         "defaultBranch": "master",
         "baselineRef": "v1",
-        "repoName": "izzywdev/FuzeFront"
+        "repoName": "FuzeOne/FuzeFront"
       }
     },
     ".github/workflows/fuze-code-review.yml": {
@@ -569,7 +569,7 @@
       "renderVars": {
         "defaultBranch": "master",
         "baselineRef": "v1",
-        "repoName": "izzywdev/FuzeFront"
+        "repoName": "FuzeOne/FuzeFront"
       }
     },
     ".github/workflows/fuze.yml": {
@@ -581,7 +581,7 @@
       "renderVars": {
         "defaultBranch": "master",
         "baselineRef": "v1",
-        "repoName": "izzywdev/FuzeFront"
+        "repoName": "FuzeOne/FuzeFront"
       }
     },
     ".github/workflows/gate-frames-stamped.yml": {
@@ -615,7 +615,7 @@
       "renderVars": {
         "defaultBranch": "master",
         "baselineRef": "v1",
-        "repoName": "izzywdev/FuzeFront"
+        "repoName": "FuzeOne/FuzeFront"
       }
     },
     ".github/workflows/gate-workflow-drift.yml": {
@@ -627,7 +627,7 @@
       "renderVars": {
         "defaultBranch": "master",
         "baselineRef": "v1",
-        "repoName": "izzywdev/FuzeFront"
+        "repoName": "FuzeOne/FuzeFront"
       }
     },
     ".github/workflows/gate-workflow-policy.yml": {
@@ -639,7 +639,7 @@
       "renderVars": {
         "defaultBranch": "master",
         "baselineRef": "v1",
-        "repoName": "izzywdev/FuzeFront"
+        "repoName": "FuzeOne/FuzeFront"
       }
     },
     ".github/workflows/governance-nightly.yml": {
@@ -662,7 +662,7 @@
       "renderVars": {
         "defaultBranch": "master",
         "baselineRef": "v1",
-        "repoName": "izzywdev/FuzeFront"
+        "repoName": "FuzeOne/FuzeFront"
       }
     },
     ".github/workflows/harden-gate.yml": {
@@ -729,7 +729,7 @@
       "renderVars": {
         "defaultBranch": "master",
         "baselineRef": "v1",
-        "repoName": "izzywdev/FuzeFront"
+        "repoName": "FuzeOne/FuzeFront"
       }
     },
     ".github/workflows/pages-frames.yml": {

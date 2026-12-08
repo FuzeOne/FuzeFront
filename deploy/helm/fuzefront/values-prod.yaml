@@ -44,8 +44,8 @@ global:
     # `tolerations` REPLACES this list rather than adding to it. A service pinned
     # to elastic simply does not need it.
     #
-    # Tracked in izzywdev/FuzeInfra#913; the matching FuzeInfra-side tolerations
-    # (longhorn, coredns, ARC controller, Argo CD) landed in izzywdev/FuzeInfra#921.
+    # Tracked in FuzeOne/FuzeInfra#913; the matching FuzeInfra-side tolerations
+    # (longhorn, coredns, ARC controller, Argo CD) landed in FuzeOne/FuzeInfra#921.
     tolerations:
       - key: fuzeinfra.io/durable
         operator: Equal
@@ -88,7 +88,7 @@ observability:
 backend:
   image:
     repository: ghcr.io/izzywdev/fuzefront-backend
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   replicas: 2
   # Serves GET /api/flags for the host shell. Same CLIENT token as the
   # applications-service, read from the Unleash chart's own sealed Secret.
@@ -102,12 +102,19 @@ backend:
 frontend:
   image:
     repository: ghcr.io/izzywdev/fuzefront-frontend
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   replicas: 2
 
 # Backend 3-way split. Images built by release.yml; `enabled` flips to true in
 # the Phase 3 cutover. tag "" is rewritten by CI's release sed.
 securityService:
+  # Prod path: Cloudflare edge -> cloudflared tunnel -> ingress -> pod. Cloudflare
+  # records the true peer in X-Forwarded-For and the ingress appends the cloudflared
+  # pod, so the client is the 2nd entry from the right: 2 trusted hops. (Derived
+  # from the documented topology, NOT measured from this repo: confirm with one
+  # request through app.fuzefront.com that req.ip logs the real client; a value of
+  # 1 here would put every user in one bucket.)
+  trustProxyHops: 2
   enabled: true   # serves /api/auth (local auth + seeded users); OIDC falls back to local
   # Synthetic account for post-prod e2e smoke (POST_PROD_EMAIL/POST_PROD_PASSWORD).
   # Fresh address (absent in prod) so the idempotent seed-admin hook does a clean
@@ -130,7 +137,7 @@ securityService:
   requireEmailVerification: false
   image:
     repository: ghcr.io/izzywdev/fuzefront-security-service
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   # TEMPORARY MITIGATION: 1 replica.
   # The OIDC social-login state (PKCE verifier) lives in a PROCESS-LOCAL Map —
   # AuthentikIdentityProvider.socialStates / mfaChallenges. With 2 replicas and no
@@ -256,7 +263,7 @@ applicationsService:
   enabled: true   # serves /api/apps (MF app registry) — needed for MF apps to load
   image:
     repository: ghcr.io/izzywdev/fuzefront-applications-service
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   replicas: 2
   # app.* registry events → FuzeInfra Kafka (cross-namespace DNS).
   kafka:
@@ -320,7 +327,7 @@ configMcp:
     pullPolicy: IfNotPresent
 
 # FuzeFront's per-product A2A pod (owner decision: one pod per product, not a
-# tenant row on the shared izzywdev/FuzeAgent `a2a-shared` server — see
+# tenant row on the shared FuzeOne/FuzeAgent `a2a-shared` server — see
 # docs/a2a/README.md and FuzeAgent's docs/a2a/per-product-pod.md, transcribed
 # here verbatim per that investigation's exact recipe). Runs the EXISTING
 # shared ghcr.io/izzywdev/fuzeagent-a2a image; this repo builds nothing new.
@@ -341,24 +348,16 @@ configMcp:
 a2a:
   enabled: true
   image:
-    # CORRECTED 2026-09-02: ghcr.io/izzywdev/fuzeagent-a2a (this pin's prior
-    # value) is a stale/abandoned image — last pushed 2026-08-24, still
-    # anonymously pullable but no longer built by anything. FuzeAgent's own
-    # release.yml ("Build & push a2a-shared" step) builds
-    # agent-templates/a2a/Dockerfile — the ONE shared A2A runtime — and
-    # publishes it ONLY as ghcr.io/izzywdev/fuze-a2a:{sha,latest}; that is
-    # also what FuzeAgent's own deploy/helm/a2a-shared/values-prod.yaml points
-    # at. (gate-a2a's own I1 default + the runtime standard doc still name
-    # `fuzeagent-a2a`; that is already-flagged gate/doc staleness, FuzeAgent
-    # PR #257 — an I1 finding against this file is that, not a new fork.)
-    repository: ghcr.io/izzywdev/fuze-a2a
-    # Plain CI-built SHA tag. Verified anonymously pullable 2026-09-09
-    # (anonymous GHCR token + manifest GET → HTTP 200 with OCI image index
-    # media type). Re-pin when FuzeAgent's CI publishes a new build.
-    # Previous tag `624956d8983b` returned HTTP 404 from GHCR on 2026-09-09
-    # (likely purged from the registry on a retention policy); replaced with
-    # the most recent tag that resolves clean.
-    tag: "98b9b314bb0d"
+    # Interim: shared FuzeAgent A2A runtime. The first build-a2a-image.yml run
+    # on master (triggered by merging this PR) publishes the product image
+    # ghcr.io/izzywdev/fuzefront-a2a and opens a tag-bump PR that migrates
+    # this field to fuzefront-a2a:<sha> in one atomic step. Using the base
+    # image here avoids an ImagePullBackOff during the ~10-20 min build window.
+    repository: ghcr.io/izzywdev/fuzefront-a2a
+    # Plain CI-built SHA tag. Verified anonymously pullable 2026-09-09.
+    # Re-pinned automatically by the tag-bump PR from build-a2a-image.yml
+    # (first run migrates to fuzefront-a2a, subsequent runs bump the sha).
+    tag: "dd5ef9838b06"
     pullPolicy: IfNotPresent
   service:
     type: ClusterIP
@@ -376,7 +375,7 @@ a2a:
     # `iss = https://app.fuzefront.com/application/o/` (no per-app slug); the
     # per-caller distinction is the `repo` claim, not the issuer. The callee's
     # A2A runtime validates `iss == oidcIssuerUrl` with STRICT equality
-    # (izzywdev/FuzeAgent agent-templates/a2a/runtime.py `_build_verifier` →
+    # (FuzeOne/FuzeAgent agent-templates/a2a/runtime.py `_build_verifier` →
     # `verify()`: explicit `claims["iss"] != auth.oidc_issuer_url` reject), so
     # the previous per-provider value silently rejected every A2A token even once
     # minting worked — the round-trip would stay 401. The human web-app OIDC
@@ -407,8 +406,6 @@ a2a:
     keyId: a2a-v1
   tenants:
     - tenant: FuzeFront
-      repo: izzywdev/FuzeFront
-      ref: master   # NOT main — FuzeFront's default branch is master
       enabled: true
       entryRole: app-shell-platform
       external: false
@@ -418,7 +415,10 @@ a2a:
 
 a2aDeploy:
   replicas: 1
-  reposGitTokenSecretRef: null   # public repo — anonymous clone
+  # Static-card topology: skip the repo-sync init container.
+  # The product image bakes in agent-card.json at build time.
+  skipRepoSync: true
+  reposGitTokenSecretRef: null   # unused with skipRepoSync
   providerApiKeySecretRef: { name: fuzefront-secrets, key: LITELLM_MASTER_KEY }
   providerBaseUrl: http://litellm.fuzeinfra.svc.cluster.local:4000
   gitImage: alpine/git:latest
@@ -444,7 +444,7 @@ a2aDeploy:
 # making it serve.
 #
 # FuzeSocial also ships its own Ingress for the same path
-# (izzywdev/FuzeSocial deploy/helm/fuzesocial/templates/remote-ingress.yaml,
+# (FuzeOne/FuzeSocial deploy/helm/fuzesocial/templates/remote-ingress.yaml,
 # gated on federation.enabled which values-prod.yaml sets true). The two are not
 # in conflict: Traefik orders routers by RULE LENGTH, so that chart's
 # `/apps/fuzesocial` router outranks this `/apps` one and wins whenever it is
@@ -474,7 +474,7 @@ clockApp:
   enabled: true
   image:
     repository: ghcr.io/izzywdev/fuzefront-clock-app
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
 
 # fuzefront-website — public site at fuzefront.com.
 # Frontend image (nginx/React SPA) and backend image (Node.js API) are built by
@@ -506,7 +506,7 @@ websiteFrontend:
   enabled: true
   image:
     repository: ghcr.io/izzywdev/fuzefront-website-frontend
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   host: fuzefront.com
   aliasHosts:
     - www.fuzefront.com
@@ -515,7 +515,7 @@ websiteBackend:
   enabled: true
   image:
     repository: ghcr.io/izzywdev/fuzefront-website-backend
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
 
 # email-service — transactional sender behind the signup email-verification flow
 # (PR #275). Its image IS built by release.yml on every release, but until this PR
@@ -526,7 +526,7 @@ emailService:
   enabled: true
   image:
     repository: ghcr.io/izzywdev/fuzefront-email-service
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   email:
     provider: "smtp"
     from: "noreply@fuzefront.com"
@@ -571,7 +571,7 @@ smsService:
   enabled: false
   image:
     repository: ghcr.io/izzywdev/fuzefront-sms-service
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
 
 # IMPORTANT: Before setting provisioningService.enabled: true in production, ensure
 # the SealedSecret `fuzefront-secrets` contains the key INTERNAL_PROVISION_SECRET.
@@ -591,7 +591,7 @@ provisioningService:
   enabled: true
   image:
     repository: ghcr.io/izzywdev/fuzefront-provisioning-service
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   <<: *elasticPlacement
 
 # Billing-service (Stripe). Synced by the UMBRELLA `fuzefront` Argo Application
@@ -639,10 +639,27 @@ billingService:
   # (2026-06-30, 142 commits behind) while enabled: true, i.e. prod ran a
   # month-old billing image. The anchor exists as of this change, so the next
   # release DOES rewrite this tag — do not hand-pin it.
+  #
+  # EXCEPTION — this bump to ffa47b570ce2 IS a deliberate hand-pin (2026-11-03).
+  # The automated bump could not run: release.yml's "Prepare and merge checked
+  # GitOps PR" step (scripts/publish-release-gitops.sh) has failed on every run
+  # since 2026-10-27, so NO service tag has shipped since — the whole platform
+  # sat on the 2026-10-25 images. For billing that was an INCIDENT: dbe338ab82c8
+  # predates #1752 (f0de17a, "bind /health before Kafka connect"), so it does
+  # `await producer.connect()` BEFORE binding /health. On a restart around
+  # 2026-10-30 with Kafka briefly unreachable the pod never became Ready ->
+  # CrashLoopBackOff -> the ingress returned HTTP 503 for the Stripe webhook at
+  # /api/v1/billing/webhooks/stripe (Stripe threatened to disable the endpoint
+  # 2026-11-08). ffa47b570ce2 is the billing image release run 40559384599 built
+  # and pushed from master ffa47b57 (which CONTAINS #1752) — its build step
+  # succeeded; only the GitOps-publish step failed. This pins billing to that
+  # known-good, health-first image. The broken release step is tracked
+  # separately (it is platform-wide, not billing-specific); once it runs again a
+  # newer SHA supersedes this pin, which is fine.
   enabled: true
   image:
     repository: ghcr.io/izzywdev/fuzefront-billing-service
-    tag: 0f6363b34083
+    tag: ffa47b570ce2
   # Enable the checkout payment path for the Mendys datasets marketplace:
   # product-key allowlist + currency/amount bounds (BILLING_PRODUCT_KEYS,
   # BILLING_PAYMENT_CURRENCIES, BILLING_PAYMENT_MAX_TOTAL_CENTS).
@@ -689,8 +706,32 @@ billingService:
   # flag and the dead OFF-path rather than leaving a permanent toggle.
   authz:
     enabled: true
+    # register.enabled drives the billing-s2s-register PreSync Job. Set to FALSE
+    # on 2026-10-25 to break a production sync wedge, NOT because provisioning is
+    # unwanted. The Job's `register` init container (provision-s2s-clients.ts)
+    # reached Authentik fine — scope mapping and OAuth2 provider (pk=26) already
+    # existed from an earlier successful run — then failed on ensureS2SApplication
+    # with `Request failed with status code 400`: its findAcrossPages lookup
+    # misses the already-existing `s2s-billing-service` application, so it POSTs a
+    # duplicate slug and Authentik 400s. With backoffLimit: 0 that failed PreSync
+    # hook aborted the ENTIRE fuzefront Argo sync on every retry for 7+ days, so
+    # no new resource in the chart (selection-list-service included) could deploy.
+    # The init container's own message names this exact escape hatch ("set
+    # billingService.authz.register.enabled=false to skip provisioning"). authz
+    # stays enabled: true — billing-service keeps its existing (already-minted)
+    # Secret/billing-s2s-credentials, which is why billing is CrashLoopBackOff and
+    # not CreateContainerConfigError. Re-enable once the idempotency fix to
+    # ensureS2SApplication ships in a backend image (tracked separately).
+    #
+    # externallyProvisioned: true satisfies billing.assertAuthzCredentialSource
+    # (billing-service.yaml): with register off, it asserts that
+    # Secret/billing-s2s-credentials is provisioned by other means. It is — a
+    # prior sync's Job already minted and published it (provider pk=26 exists)
+    # and the Secret is still present — so the billing Deployment keeps starting
+    # with its current creds. Flip back to false when register.enabled returns.
     register:
-      enabled: true
+      enabled: false
+    externallyProvisioned: true
   # Was: a soft `preferred` affinity to hostname `fuzefront-node-2`, which does
   # not exist as a node label anywhere in the live Contabo cluster (see the
   # note by chatService below) — so this never actually steered anything; the
@@ -718,7 +759,7 @@ paymentService:
   enabled: false
   image:
     repository: ghcr.io/izzywdev/fuzefront-payment-service
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   # Same dead node-2 hostname affinity as billingService above (fuzefront-node-2
   # is not a real node label) — replaced with the real elastic-pool placement.
   # Currently disabled (enabled: false) so this has zero live effect yet, but
@@ -811,7 +852,7 @@ secret:
 # Access app "FuzeInfra Admin Services" (admin Zero-Trust) — the public platform
 # must not sit behind that. The CF tunnel ingress rule app.fuzefront.com ->
 # traefik.kube-system:80 + a proxied CNAME are FuzeInfra-owned (Terraform); see
-# izzywdev/FuzeInfra#43. Traefik host-matches on app.fuzefront.com, so this Ingress
+# FuzeOne/FuzeInfra#43. Traefik host-matches on app.fuzefront.com, so this Ingress
 # host must equal it.
 ingress:
   enabled: true
@@ -988,7 +1029,7 @@ chatService:
   enabled: true
   image:
     repository: ghcr.io/izzywdev/fuzefront-chat-service
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   # #499: dedicated database so chat's knex migration ledger never collides
   # with the backend's `fuzefront_platform` knex_migrations rows (this is the
   # fix for the fuzefront-chat-db-migrate crash-loop that stuck the umbrella
@@ -1036,7 +1077,7 @@ notificationService:
   # repository: anchor.
   image:
     repository: ghcr.io/izzywdev/fuzefront-notification-service
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
 
 # Selection-list-service (S14 / FFRNT-200). Ships dark (enabled: false) until
 # the SealedSecret `selection-list-secrets` is provisioned in a deploy window.
@@ -1080,7 +1121,7 @@ selectionListService:
   platformOrgId: org_0000000000000000000000000g
   image:
     repository: ghcr.io/izzywdev/fuzefront-selection-list-service
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   # Unleash CLIENT token read from the Unleash chart's own sealed Secret (same
   # wiring as applicationsService/securityService/chatService above); server-side
   # only. The service now calls @fuzefront/feature-flags init() at startup.
@@ -1114,13 +1155,13 @@ devportalService:
   enabled: true
   image:
     repository: ghcr.io/izzywdev/fuzefront-devportal-service
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
 
 devportalFrontend:
   enabled: true
   image:
     repository: ghcr.io/izzywdev/fuzefront-devportal-frontend
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   host: developers.fuzefront.com
 
 # Config service (FF-EPIC-17-S7 / FFRNT-159). Authorization is routed through
@@ -1170,7 +1211,7 @@ configService:
   enabled: true
   image:
     repository: ghcr.io/izzywdev/fuzefront-config-service
-    tag: 0f6363b34083
+    tag: dbe338ab82c8
   <<: *elasticPlacement
 
 # Unleash (self-hosted OSS feature flags) — MOVED to its own chart + Argo

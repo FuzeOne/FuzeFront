@@ -32,7 +32,9 @@ permissions:
 jobs:
   provision:
     name: Provision + seal + commit
-    runs-on: fuzefront
+    runs-on:
+      group: high-priority-runner
+      labels: high-priority-runner
     timeout-minutes: 15
 
     steps:

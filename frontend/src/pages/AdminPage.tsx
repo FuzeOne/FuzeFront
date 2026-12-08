@@ -22,9 +22,31 @@ interface AppFormData {
   scope: string
   module: string
   description: string
+  // Operator-governed placement (DB-authoritative). Booleans are carried as
+  // 'true'/'false' strings so the one string-typed form handler covers them.
+  scopeLevel: 'personal' | 'organization' | 'both'
+  orgInstallMode: 'self' | 'everyone' | 'both'
+  personalRemovable: 'true' | 'false'
+  orgRemovable: 'true' | 'false'
+  systemApp: 'true' | 'false'
+  defaultInstallPersonal: 'true' | 'false'
+  defaultInstallOrg: 'true' | 'false'
 }
 
 type IntegrationType = AppFormData['integrationType']
+
+type GovernanceKey =
+  | 'scopeLevel'
+  | 'orgInstallMode'
+  | 'personalRemovable'
+  | 'orgRemovable'
+  | 'systemApp'
+  | 'defaultInstallPersonal'
+  | 'defaultInstallOrg'
+/** Manifest-owned form fields (the registry manifest is their source of truth). */
+export type ManifestFormFields = Omit<AppFormData, GovernanceKey>
+/** Operator-governed placement fields (DB-authoritative, #1682). */
+type GovernanceFormFields = Pick<AppFormData, GovernanceKey>
 
 /**
  * The ONE form <-> manifest mapping, driven by `integration.type` and matching
@@ -39,7 +61,9 @@ type IntegrationType = AppFormData['integrationType']
  */
 const URL_SHAPE = /^(https?:\/\/\S+|\/(?![/\\])[^\s?#\\]*)$/
 
-export function seedFormFromManifest(manifest: AppManifest): AppFormData {
+export function seedFormFromManifest(
+  manifest: AppManifest
+): ManifestFormFields {
   const i = manifest.integration
   const type = (i.type === 'spa' ? 'iframe' : i.type) as IntegrationType
   const url = i.url ?? ''
@@ -67,7 +91,7 @@ export interface ManifestBuild {
 
 export function buildManifestFromForm(
   base: AppManifest,
-  form: AppFormData
+  form: ManifestFormFields
 ): ManifestBuild {
   const errors: string[] = []
   const t = (v: string) => v.trim()
@@ -164,6 +188,13 @@ const initialFormData: AppFormData = {
   scope: '',
   module: '',
   description: '',
+  scopeLevel: 'both',
+  orgInstallMode: 'both',
+  personalRemovable: 'true',
+  orgRemovable: 'true',
+  systemApp: 'false',
+  defaultInstallPersonal: 'false',
+  defaultInstallOrg: 'false',
 }
 
 export default function AdminPage() {
@@ -203,6 +234,18 @@ export default function AdminPage() {
 
     try {
       if (editingApp) {
+        // Operator-governed placement (#1682): DB-authoritative and stripped
+        // from the frozen registry contract, so it is always saved through
+        // PUT /api/apps/:id. The booleans are carried as strings in the form.
+        const governance = {
+          scopeLevel: formData.scopeLevel,
+          orgInstallMode: formData.orgInstallMode,
+          personalRemovable: formData.personalRemovable === 'true',
+          orgRemovable: formData.orgRemovable === 'true',
+          systemApp: formData.systemApp === 'true',
+          defaultInstallPersonal: formData.defaultInstallPersonal === 'true',
+          defaultInstallOrg: formData.defaultInstallOrg === 'true',
+        }
         if (editingApp.slug) {
           // Registry-managed app: the manifest is the source of truth, so edit
           // it through the contracted updateApp (PUT /api/v1/app-registry/
@@ -217,12 +260,25 @@ export default function AdminPage() {
             return
           }
           await registryClient.updateApp(editingApp.slug, manifest)
+          // Governance-only patch: the legacy route accepts these for
+          // manifest-backed rows and 409s only on manifest-owned fields.
+          await updateApp(editingApp.id, governance as any)
           // The provider caches manifests (menu/dashboard); re-fetch so they
           // do not keep serving the pre-edit manifest.
           await refreshRegistry()
         } else {
           // Legacy manifest-less row (created via POST /api/apps).
-          await updateApp(editingApp.id, formData)
+          await updateApp(editingApp.id, {
+            name: formData.name,
+            url: formData.url,
+            iconUrl: formData.iconUrl,
+            integrationType: formData.integrationType,
+            remoteUrl: formData.remoteUrl,
+            scope: formData.scope,
+            module: formData.module,
+            description: formData.description,
+            ...governance,
+          } as any)
         }
         await loadApps()
       } else {
@@ -244,7 +300,21 @@ export default function AdminPage() {
 
   const handleEdit = async (app: App) => {
     setError(null)
-    let seeded: AppFormData = {
+    const a = app as any
+    const boolStr = (v: unknown, dflt: boolean): 'true' | 'false' =>
+      (v === undefined || v === null ? dflt : Boolean(v)) ? 'true' : 'false'
+    // Governance always comes from the DB row (/api/apps DTO), never the manifest.
+    const governance: GovernanceFormFields = {
+      scopeLevel: (a.scopeLevel as AppFormData['scopeLevel']) || 'both',
+      orgInstallMode:
+        (a.orgInstallMode as AppFormData['orgInstallMode']) || 'both',
+      personalRemovable: boolStr(a.personalRemovable, true),
+      orgRemovable: boolStr(a.orgRemovable, true),
+      systemApp: boolStr(a.systemApp, false),
+      defaultInstallPersonal: boolStr(a.defaultInstallPersonal, false),
+      defaultInstallOrg: boolStr(a.defaultInstallOrg, false),
+    }
+    let seeded: ManifestFormFields = {
       name: app.name,
       url: app.url,
       iconUrl: app.iconUrl || '',
@@ -267,7 +337,7 @@ export default function AdminPage() {
       }
     }
     setEditingApp(app)
-    setFormData(seeded)
+    setFormData({ ...seeded, ...governance })
     setShowForm(true)
   }
 
@@ -459,6 +529,101 @@ export default function AdminPage() {
                 />
               </div>
             </div>
+
+            {/* Governance is DB-authoritative and only settable via the update
+                path (PUT /api/apps/:id). The create POST does not persist it, so
+                these controls appear in edit mode only; a new app is configured
+                here right after it is registered. */}
+            {editingApp && (
+              <>
+            <h4 style={{ marginTop: '1.5rem', marginBottom: '0.5rem' }}>
+              Placement &amp; governance
+            </h4>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '1rem',
+              }}
+            >
+              <Select
+                label="Install scope"
+                value={formData.scopeLevel}
+                onChange={e => handleInputChange('scopeLevel', e.target.value)}
+                options={[
+                  { value: 'both', label: 'Personal & organization' },
+                  { value: 'personal', label: 'Personal only' },
+                  { value: 'organization', label: 'Organization only' },
+                ]}
+              />
+              <Select
+                label="Org install mode"
+                value={formData.orgInstallMode}
+                onChange={e =>
+                  handleInputChange('orgInstallMode', e.target.value)
+                }
+                options={[
+                  { value: 'everyone', label: 'Whole org (everyone)' },
+                  { value: 'self', label: 'Per member (self)' },
+                  { value: 'both', label: 'Either' },
+                ]}
+              />
+              <Select
+                label="Default-install for new users"
+                value={formData.defaultInstallPersonal}
+                onChange={e =>
+                  handleInputChange('defaultInstallPersonal', e.target.value)
+                }
+                options={[
+                  { value: 'false', label: 'No' },
+                  { value: 'true', label: 'Yes (personal)' },
+                ]}
+              />
+              <Select
+                label="Default-install for new orgs"
+                value={formData.defaultInstallOrg}
+                onChange={e =>
+                  handleInputChange('defaultInstallOrg', e.target.value)
+                }
+                options={[
+                  { value: 'false', label: 'No' },
+                  { value: 'true', label: 'Yes (org, everyone)' },
+                ]}
+              />
+              <Select
+                label="Removable from personal"
+                value={formData.personalRemovable}
+                onChange={e =>
+                  handleInputChange('personalRemovable', e.target.value)
+                }
+                options={[
+                  { value: 'true', label: 'User can uninstall' },
+                  { value: 'false', label: 'Locked (core / system)' },
+                ]}
+              />
+              <Select
+                label="Removable from org"
+                value={formData.orgRemovable}
+                onChange={e =>
+                  handleInputChange('orgRemovable', e.target.value)
+                }
+                options={[
+                  { value: 'true', label: 'Admin can uninstall' },
+                  { value: 'false', label: 'Locked (core / system)' },
+                ]}
+              />
+              <Select
+                label="System app"
+                value={formData.systemApp}
+                onChange={e => handleInputChange('systemApp', e.target.value)}
+                options={[
+                  { value: 'false', label: 'No' },
+                  { value: 'true', label: 'Yes (platform-managed)' },
+                ]}
+              />
+            </div>
+              </>
+            )}
 
             <div style={{ marginTop: '1.5rem', display: 'flex', gap: '1rem' }}>
               <Button type="submit" variant="primary" disabled={loading}>

@@ -164,7 +164,20 @@ describe('AdminPage edit', () => {
     expect(slug).toBe('clock')
     expect(sent.name).toBe('Clock Renamed')
     expect(sent.integration).toEqual(mf.integration)
-    expect(api.updateApp).not.toHaveBeenCalled()
+    // Operator-governed placement (#1682) is DB-authoritative and not in the
+    // manifest: it goes through PUT /api/apps/:id as a governance-only patch,
+    // never with manifest-owned fields (those 409 USE_APP_REGISTRY).
+    expect(api.updateApp).toHaveBeenCalledTimes(1)
+    const [, governance] = api.updateApp.mock.calls[0]
+    expect(Object.keys(governance).sort()).toEqual([
+      'defaultInstallOrg',
+      'defaultInstallPersonal',
+      'orgInstallMode',
+      'orgRemovable',
+      'personalRemovable',
+      'scopeLevel',
+      'systemApp',
+    ])
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
   })
 

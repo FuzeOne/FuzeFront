@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/izzywdev/FuzeFront/packages/onboarding-kit/manifest.schema.json",
+  "$id": "https://github.com/FuzeOne/FuzeFront/packages/onboarding-kit/manifest.schema.json",
   "title": "FuzeFront AppManifest",
   "description": "The declarative document describing how the host mounts and chromes an app. Stored on the app row, served back on read, and the single shared type across UI / backend / tests.",
   "type": "object",

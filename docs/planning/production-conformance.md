@@ -2,13 +2,13 @@
 
 **Measured 2026-08-21 ~11:00Z against the Contabo k3s production cluster.**
 Provenance: FuzeInfra `cluster-query` runs
-[32475207623](https://github.com/izzywdev/FuzeInfra/actions/runs/32475207623) (`get pods -A -o wide`)
-and [32475374902](https://github.com/izzywdev/FuzeInfra/actions/runs/32475374902) (`get svc,ingress -A -o wide`),
+[32475207623](https://github.com/FuzeOne/FuzeInfra/actions/runs/32475207623) (`get pods -A -o wide`)
+and [32475374902](https://github.com/FuzeOne/FuzeInfra/actions/runs/32475374902) (`get svc,ingress -A -o wide`),
 plus the GitHub Releases API for the Android artifact.
 
 **Amended 2026-08-21 ~13:15Z** — §1 gained a third correction (the defective
 "Private (not public)" column, now split in two), §1a, and §3c, backed by
-[run 32484802532](https://github.com/izzywdev/FuzeInfra/actions/runs/32484802532)
+[run 32484802532](https://github.com/FuzeOne/FuzeInfra/actions/runs/32484802532)
 (`get configmap coredns coredns-custom -o yaml`).
 
 Nothing in this document is inferred from repository contents. A repo that *builds* a
@@ -124,7 +124,7 @@ hand the browser an absolute cross-origin URL.
 Read from each repo's `registration/manifest.json` at `HEAD` on its default branch
 (repository contents, **not** cluster state — labelled as such deliberately; the
 `app.fuzefront.com` mount-Ingress column beside it *is* cluster-measured, from
-[run 32475374902](https://github.com/izzywdev/FuzeInfra/actions/runs/32475374902)).
+[run 32475374902](https://github.com/FuzeOne/FuzeInfra/actions/runs/32475374902)).
 
 There are **three** integration types in the fleet, not two:
 
@@ -167,7 +167,7 @@ Two drifts fell out of this pass and are recorded rather than fixed here:
 - **7 products are broken on an image or config problem, not on code**: `ImagePullBackOff` (FuzeBI-fe, FuzeExecutive ×2, FuzeFinance ×4, FuzeSales-api, FuzeSocial-ui) and `CreateContainerConfigError` (FuzeBI, FuzeKeys-mcp, FuzeMarket-mcp, FuzeKeys-fe, FuzePlan-be third replica). `CreateContainerConfigError` means a referenced Secret or ConfigMap key does not exist — the registration-token hand-off, most likely.
 - **Exactly ONE A2A pod exists in production, fleet-wide**: `fuzeagent/a2a-shared`. Every other repo declaring an `a2a` block has no running agent.
 - **MCP: 6 product gateways Ready** (FuzeFront, FuzeHub, FuzePicker, FuzeSales, FuzeService, FuzeAgent) + `handoff-mcp` on the platform. 2 are deployed-but-broken (FuzeKeys, FuzeMarket) on the same config error.
-- **Public exposure is the inverse of the intent: 14 of 14 deployed products have their own public `*.fuzefront.com` ingress** ([run 32475374902](https://github.com/izzywdev/FuzeInfra/actions/runs/32475374902)). Read carefully, though — that count is a *fact about ingresses*, not a verdict on either path, and it used to be reported as both (see the third correction in §1):
+- **Public exposure is the inverse of the intent: 14 of 14 deployed products have their own public `*.fuzefront.com` ingress** ([run 32475374902](https://github.com/FuzeOne/FuzeInfra/actions/runs/32475374902)). Read carefully, though — that count is a *fact about ingresses*, not a verdict on either path, and it used to be reported as both (see the third correction in §1):
   - **Browser path:** of the **10** Module-Federation remotes, **2** declare a same-origin entry (FuzeQuality, FuzeX) and exactly **1** — FuzeQuality — has the `app.fuzefront.com` mount Ingress live. The other 8 hand the browser an absolute cross-origin URL. The 7 `iframe` products and 1 `spa` product are out of scope for this rule by design.
   - **In-cluster path:** **zero** products resolve a sibling's `*.prod.fuzefront.com` name inside the cluster, because no such mapping exists in CoreDNS at all (§3c). This is one cluster-level defect, not 14 product defects.
 - **Android: FuzeFront only, and it is real** — `android-v423` published 2026-08-19 from a `frontend/**` push to master. No other repo has an `android/` directory; NA rather than NO.
@@ -212,7 +212,7 @@ the same node — paying full WAN latency, and making an internal call depend on
 infrastructure.
 
 Observed directly in `kube-system/coredns`
-([run 32484802532](https://github.com/izzywdev/FuzeInfra/actions/runs/32484802532),
+([run 32484802532](https://github.com/FuzeOne/FuzeInfra/actions/runs/32484802532),
 `get configmap coredns coredns-custom -o yaml`). The Corefile in full:
 
 ```
@@ -295,7 +295,7 @@ Output: this document's table, regenerated on every run instead of by hand.
 > is the only reason this was caught, and it is recorded rather than quietly edited away.
 
 `kubectl describe pod -n fuzekeys fuzekeys-mcp-664cf448b5-wjc2h`
-([run 32475665961](https://github.com/izzywdev/FuzeInfra/actions/runs/32475665961)):
+([run 32475665961](https://github.com/FuzeOne/FuzeInfra/actions/runs/32475665961)):
 
 ```
 Warning  Failed  17s (x12357 over 47h)  kubelet
@@ -310,7 +310,7 @@ cannot resolve a username to a UID without running the image, so when the pod se
 It is not a secret, not a config key, and not a pull failure — the image pulls fine, 14,836
 times over 10 days.
 
-Deployment-level evidence ([run 32475767386](https://github.com/izzywdev/FuzeInfra/actions/runs/32475767386))
+Deployment-level evidence ([run 32475767386](https://github.com/FuzeOne/FuzeInfra/actions/runs/32475767386))
 explains why some MCP gateways run and two do not:
 
 | Deployment | image tag | pod `runAsUser` | state |
@@ -346,7 +346,7 @@ should not be copied as the fix.
 
 > **Second correction.** This plan first said "tag never published, or never bumped".
 > `get events -A --field-selector reason=Failed`
-> ([run 32476193949](https://github.com/izzywdev/FuzeInfra/actions/runs/32476193949))
+> ([run 32476193949](https://github.com/FuzeOne/FuzeInfra/actions/runs/32476193949))
 > disproved that too. Both of this document's initial guesses about production were wrong,
 > and both were wrong in the same direction — assuming the familiar cause.
 

@@ -35,7 +35,9 @@ permissions:
 jobs:
   sync:
     name: Stripe billing sync (${{ inputs.mode }})
-    runs-on: fuzefront
+    runs-on:
+      group: high-priority-runner
+      labels: high-priority-runner
     timeout-minutes: 20
 
     steps:

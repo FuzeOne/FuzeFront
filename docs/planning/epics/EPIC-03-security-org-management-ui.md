@@ -2,7 +2,7 @@
 key: FF-EPIC-03
 title: Security / Org-management UI — permissions, members list, invite user, API key create/revoke
 label: [fuzefront, identity, security, design-system-first, paginated, permit-gated]
-github: https://github.com/izzywdev/FuzeFront/issues/121
+github: https://github.com/FuzeOne/FuzeFront/issues/121
 status: ready
 priority: High
 domain: Identity / Security
@@ -18,7 +18,7 @@ domain: Identity / Security
 | **Owner** | Orchestrator (`frontend-engineer` + `backend-engineer`, appsec-reviewer gates authz) |
 | **Target Release** | Next deploy window |
 | **Effort Estimate** | L |
-| **GitHub** | [#121](https://github.com/izzywdev/FuzeFront/issues/121) |
+| **GitHub** | [#121](https://github.com/FuzeOne/FuzeFront/issues/121) |
 
 ---
 
@@ -83,7 +83,7 @@ domain: Identity / Security
   a duplicate of S2's per-org bounded list. See `docs/planning/epics/EPIC-17-personal-identity-portal-employee-reconciliation.md`.
 
 ### 📎 References
-- GitHub issue: https://github.com/izzywdev/FuzeFront/issues/121
+- GitHub issue: https://github.com/FuzeOne/FuzeFront/issues/121
 - Permit schema: `backend/security/src/permit/schema.ts`; checks: `backend/src/utils/permit/permission-check.ts`
 
 ---

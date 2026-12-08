@@ -3,8 +3,13 @@ import { mintId, toUuid } from '@izzywdev/fuzefront-identity'
 import { db } from '../config/database'
 import { authenticateToken, requireRole } from '../middleware/auth'
 import { App } from '../types/shared'
-import { isPrefixedIdsEnabled } from '../identity/flags'
 import { prefixDtoIds } from '../identity/serializer'
+import { resolveCaller } from '../app-registry/caller'
+import { addOrgVisibilityBranches } from '../app-registry/service'
+import {
+  ScopeLevel,
+  enforceOrgInstallMode,
+} from '../app-registry/app-governance'
 
 const router = express.Router()
 
@@ -81,10 +86,30 @@ async function checkAppHealth(app: AppRow): Promise<boolean> {
   }
 }
 
+/**
+ * BOLA scope for the legacy list/health reads. Previously these returned EVERY
+ * active app (any org, any visibility) to any authenticated caller. They now
+ * apply the same read-visibility as app-registry list()/canRead: platform admin
+ * sees all; public/marketplace to everyone; `organization` to the caller's
+ * effective org set; `private` per the (flagged) private-owner-only rule.
+ * Fail closed: a caller-resolution failure propagates to the route's 500.
+ */
+async function visibleActiveApps(user: any) {
+  const caller = await resolveCaller(user)
+  const query = db('apps').where('is_active', true)
+  if (!caller.isPlatformAdmin) {
+    query.where((builder: any) => {
+      builder.whereIn('visibility', ['public', 'marketplace'])
+      addOrgVisibilityBranches(builder, caller)
+    })
+  }
+  return query.orderBy('name')
+}
+
 // GET /api/apps/health - Check health of all registered apps
 router.get('/health', authenticateToken, async (req: any, res) => {
   try {
-    const apps = await db('apps').where('is_active', true).orderBy('name')
+    const apps = await visibleActiveApps(req.user)
 
     const healthChecks = await Promise.all(
       apps.map(async (app: AppRow) => {
@@ -99,11 +124,9 @@ router.get('/health', authenticateToken, async (req: any, res) => {
       })
     )
 
-    const flagCtx = { orgId: req.user?.organizationId, userId: req.user?.id }
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
     res.json(
       healthChecks.map((item: any) =>
-        prefixDtoIds(item, prefixed, { id: 'app' })
+        prefixDtoIds(item, { id: 'app' })
       )
     )
   } catch (error) {
@@ -162,7 +185,7 @@ router.get('/', authenticateToken, async (req: any, res) => {
   try {
     const { healthyOnly } = req.query
 
-    const apps = await db('apps').where('is_active', true).orderBy('name')
+    const apps = await visibleActiveApps(req.user)
 
     // Get health status for all apps
     const appsWithHealth = await Promise.all(
@@ -177,9 +200,13 @@ router.get('/', authenticateToken, async (req: any, res) => {
         } catch {
           manifest = {}
         }
-        const isOrgLevelOnly = Boolean(
-          manifest.orgLevelOnly || manifest.installMode === 'everyone'
-        )
+        const a = app as any
+        // Governance is DB-authoritative (admin UI edits these columns), not
+        // manifest-derived. Surface them so the admin Edit form pre-fills.
+        const orgInstallMode = a.org_install_mode ?? 'both'
+        const scopeLevel = app.scope_level ?? 'both'
+        // orgLevelOnly = truly org-only (no personal) = scope, not org mode.
+        const orgLevelOnly = scopeLevel === 'organization'
         return {
           id: app.id,
           // Registry slug; null for legacy manifest-less rows. The admin UI
@@ -197,13 +224,16 @@ router.get('/', authenticateToken, async (req: any, res) => {
           scope: app.scope,
           module: app.module,
           description: app.description,
-          scopeLevel: app.scope_level ?? 'both',
-          orgLevelOnly: isOrgLevelOnly,
-          installMode:
-            manifest.installMode ?? (isOrgLevelOnly ? 'everyone' : 'both'),
-          organizationInstallMode:
-            manifest.organizationInstallMode ??
-            (isOrgLevelOnly ? 'everyone' : (manifest.installMode ?? 'both')),
+          scopeLevel,
+          orgInstallMode,
+          orgLevelOnly,
+          installMode: orgLevelOnly ? orgInstallMode : 'both',
+          organizationInstallMode: orgInstallMode,
+          personalRemovable: a.personal_removable !== false,
+          orgRemovable: a.org_removable !== false,
+          systemApp: Boolean(a.system_app),
+          defaultInstallPersonal: Boolean(a.default_install_personal),
+          defaultInstallOrg: Boolean(a.default_install_org),
           requiresOrgContext: Boolean(
             manifest.requiresOrgContext || app.scope_level === 'organization'
           ),
@@ -211,8 +241,6 @@ router.get('/', authenticateToken, async (req: any, res) => {
       })
     )
 
-    const flagCtx = { orgId: req.user?.organizationId, userId: req.user?.id }
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
 
     // If healthyOnly is requested, filter by health status
     if (healthyOnly === 'true') {
@@ -220,13 +248,13 @@ router.get('/', authenticateToken, async (req: any, res) => {
       res.json(
         healthyApps.map((app: any) => {
           const { isHealthy, ...appWithoutHealth } = app
-          return prefixDtoIds(appWithoutHealth, prefixed, { id: 'app' })
+          return prefixDtoIds(appWithoutHealth, { id: 'app' })
         })
       )
     } else {
       res.json(
         appsWithHealth.map((app: any) =>
-          prefixDtoIds(app, prefixed, { id: 'app' })
+          prefixDtoIds(app, { id: 'app' })
         )
       )
     }
@@ -502,9 +530,7 @@ router.post(
         scopeLevel,
       }
 
-      const flagCtx = { orgId: req.user?.organizationId, userId: req.user?.id }
-      const prefixed = await isPrefixedIdsEnabled(flagCtx)
-      res.status(201).json(prefixDtoIds(newApp as any, prefixed, { id: 'app' }))
+      res.status(201).json(prefixDtoIds(newApp as any, { id: 'app' }))
     } catch (error: any) {
       console.error('Error creating app:', error)
 
@@ -546,14 +572,16 @@ router.put(
   }
 )
 
-// PUT /api/apps/:id - LEGACY edit for manifest-less rows only (admin only).
+// PUT /api/apps/:id - LEGACY edit for manifest-less rows, and the operator-
+// governed placement fields of every app (admin only).
 //
 // Apps registered through the app registry (slug + manifest) are edited via
 // the contracted PUT /api/v1/app-registry/apps/{slug} (operationId updateApp,
 // services/app-registry-service/openapi.yaml), which replaces the manifest
 // that registry readers and register.sh treat as the source of truth. This
 // route only updates flat columns, so applying it to a manifest-backed row
-// would silently desync the two: it answers 409 USE_APP_REGISTRY instead.
+// would silently desync the two: it answers 409 USE_APP_REGISTRY when the body
+// carries any manifest-owned field. Governance-only patches are accepted.
 // What remains are rows created by the legacy POST /api/apps (no slug, no
 // manifest, no owning org), which are platform-admin-managed by construction,
 // hence requireRole(['admin']) is the object-level bound for them. Only the
@@ -572,7 +600,27 @@ router.put(
           .status(404)
           .json({ error: 'App not found', code: 'APP_NOT_FOUND' })
       }
-      if ((existing as any).manifest || (existing as any).slug) {
+      const body = req.body ?? {}
+      // Manifest-backed rows: the manifest owns presentation/integration, so
+      // those fields are rejected here (409 USE_APP_REGISTRY). The operator-
+      // governed placement fields (#1682: scopeLevel, orgInstallMode, the
+      // removable/system/default-install booleans) are DB-authoritative and
+      // stripped from the frozen registry contract, so THIS route stays their
+      // only edit path for every app, registry-managed or not.
+      const MANIFEST_OWNED_FIELDS = [
+        'name',
+        'url',
+        'iconUrl',
+        'integrationType',
+        'remoteUrl',
+        'scope',
+        'module',
+        'description',
+      ]
+      if (
+        ((existing as any).manifest || (existing as any).slug) &&
+        MANIFEST_OWNED_FIELDS.some(k => body[k] !== undefined)
+      ) {
         return res.status(409).json({
           error:
             'This app is managed by the app registry; edit it via PUT /api/v1/app-registry/apps/{slug}',
@@ -581,7 +629,6 @@ router.put(
         })
       }
 
-      const body = req.body ?? {}
       const trim = (v: unknown) => (typeof v === 'string' ? v.trim() : v)
       const urlRegex = /^https?:\/\/.+/i
       const patch: Record<string, unknown> = {}
@@ -682,6 +729,38 @@ router.put(
         patch.scope_level = scopeLevel
       }
 
+      // Operator-governed fields (admin UI). orgInstallMode is kept consistent
+      // with the org-level-only rule via enforceOrgInstallMode.
+      if (body.orgInstallMode !== undefined) {
+        const m = trim(body.orgInstallMode)
+        if (!['self', 'everyone', 'both'].includes(m as string)) {
+          return res.status(400).json({
+            error: 'Invalid orgInstallMode. Must be self, everyone, or both.',
+          })
+        }
+        patch.org_install_mode = m
+      }
+      const boolField = (key: string, col: string) => {
+        if (body[key] !== undefined) patch[col] = Boolean(body[key])
+      }
+      boolField('personalRemovable', 'personal_removable')
+      boolField('orgRemovable', 'org_removable')
+      boolField('systemApp', 'system_app')
+      boolField('defaultInstallPersonal', 'default_install_personal')
+      boolField('defaultInstallOrg', 'default_install_org')
+
+      // Keep org-level-only coherent: if the effective scope is organization and
+      // the org mode would default to 'both', store 'everyone'.
+      const effScopeLevel = (patch.scope_level ?? existing.scope_level) as
+        | ScopeLevel
+        | undefined
+      if (effScopeLevel) {
+        patch.org_install_mode = enforceOrgInstallMode(
+          effScopeLevel,
+          (patch.org_install_mode as any) ?? existing.org_install_mode
+        )
+      }
+
       if (Object.keys(patch).length === 0) {
         return res
           .status(400)
@@ -715,12 +794,14 @@ router.put(
         description: row.description,
         visibility: row.visibility,
         scopeLevel: row.scope_level,
+        orgInstallMode: row.org_install_mode,
+        personalRemovable: row.personal_removable,
+        orgRemovable: row.org_removable,
+        systemApp: row.system_app,
+        defaultInstallPersonal: row.default_install_personal,
+        defaultInstallOrg: row.default_install_org,
       }
-      const prefixed = await isPrefixedIdsEnabled({
-        orgId: req.user?.organizationId,
-        userId: req.user?.id,
-      })
-      res.json(prefixDtoIds(dto, prefixed, { id: 'app' }))
+      res.json(prefixDtoIds(dto, { id: 'app' }))
     } catch (error) {
       console.error('Error updating app:', error)
       res.status(500).json({ error: 'Failed to update app' })
@@ -881,9 +962,7 @@ router.post('/register', async (req: any, res) => {
       sanitizeForLog(name)
     )
 
-    const flagCtx = {}
-    const prefixed = await isPrefixedIdsEnabled(flagCtx)
-    res.status(201).json(prefixDtoIds(newApp as any, prefixed, { id: 'app' }))
+    res.status(201).json(prefixDtoIds(newApp as any, { id: 'app' }))
   } catch (error: any) {
     console.error('Error in self-registration:', error)
 
@@ -917,10 +996,9 @@ router.post('/register', async (req: any, res) => {
             isMarketplaceApproved: false,
             installCount: 0,
           }
-          const catchPrefixed = await isPrefixedIdsEnabled({})
           return res
             .status(200)
-            .json(prefixDtoIds(app as any, catchPrefixed, { id: 'app' }))
+            .json(prefixDtoIds(app as any, { id: 'app' }))
         }
       } catch (fetchError) {
         console.error('Error fetching existing app:', fetchError)

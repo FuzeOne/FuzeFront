@@ -234,7 +234,7 @@ export function SpecCatalogFlow() {
                 <ExternalLink
                   variant="button"
                   data-action="view-publish-guide"
-                  href="https://github.com/izzywdev/FuzeFront/blob/master/docs/planning/developers-portal.md"
+                  href="https://github.com/FuzeOne/FuzeFront/blob/master/docs/planning/developers-portal.md"
                 >
                   View the publish-spec guide
                 </ExternalLink>

@@ -56,16 +56,16 @@ Pick a `good first issue` or `help wanted` issue and improve something measurabl
 
 ## Public entry points
 
-- Repository: https://github.com/izzywdev/FuzeFront
+- Repository: https://github.com/FuzeOne/FuzeFront
 - Website: https://fuzefront.com
-- Adoption Quickstart: https://github.com/izzywdev/FuzeFront/blob/master/docs/ADOPTION_QUICKSTART.md
-- Software Factory architecture: https://github.com/izzywdev/FuzeFront/blob/master/docs/SOFTWARE_FACTORY.md
-- Public Roadmap: https://github.com/izzywdev/FuzeFront/blob/master/ROADMAP.md
-- Community guide: https://github.com/izzywdev/FuzeFront/blob/master/COMMUNITY.md
-- Architecture Review: https://github.com/izzywdev/FuzeFront/issues/1015
-- Design Partners: https://github.com/izzywdev/FuzeFront/issues/1016
-- Good First Issues: https://github.com/izzywdev/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22
-- Help Wanted: https://github.com/izzywdev/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22help%20wanted%22
+- Adoption Quickstart: https://github.com/FuzeOne/FuzeFront/blob/master/docs/ADOPTION_QUICKSTART.md
+- Software Factory architecture: https://github.com/FuzeOne/FuzeFront/blob/master/docs/SOFTWARE_FACTORY.md
+- Public Roadmap: https://github.com/FuzeOne/FuzeFront/blob/master/ROADMAP.md
+- Community guide: https://github.com/FuzeOne/FuzeFront/blob/master/COMMUNITY.md
+- Architecture Review: https://github.com/FuzeOne/FuzeFront/issues/1015
+- Design Partners: https://github.com/FuzeOne/FuzeFront/issues/1016
+- Good First Issues: https://github.com/FuzeOne/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22
+- Help Wanted: https://github.com/FuzeOne/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22help%20wanted%22
 
 ## What success looks like
 

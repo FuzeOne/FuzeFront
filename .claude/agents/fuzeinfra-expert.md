@@ -71,7 +71,7 @@ Path 2 cancelled three paid instances 18–49 seconds after they became usable. 
 ## Read access to prod for anyone (including consuming repos) — `cluster-query`
 `.github/workflows/cluster-query.yml` (`runs-on: staging`) is **self-service read-only `kubectl` against the prod cluster**, and it is **not** FuzeInfra-only. It takes **both** `workflow_dispatch` (needs Actions:write) and `repository_dispatch` with `event_type: cluster-query` (needs Contents:write — i.e. the **`FUZEINFRA_DISPATCH_TOKEN` consumers already hold** for infra-requests, so nothing new is minted). Tell consumers this rather than relaying cluster state by hand:
 ```bash
-gh api --method POST repos/izzywdev/FuzeInfra/dispatches -f event_type=cluster-query \
+gh api --method POST repos/FuzeOne/FuzeInfra/dispatches -f event_type=cluster-query \
   -f 'client_payload[kubectl_args]=-n <ns> get pods -o wide'
 ```
 Reading the answer needs **no** credential — FuzeInfra is public, so run metadata/logs are world-readable (that is also why the guard exists). Drop-in consumer workflow: `docs/workflows/consumer/cluster-query.yml`.

@@ -13,7 +13,7 @@ The self-contained local stack is `docker-compose.e2e.yml` — the same one CI r
 **1. Start the stack** (the first build takes several minutes):
 
 ```bash
-git clone https://github.com/izzywdev/FuzeFront.git
+git clone https://github.com/FuzeOne/FuzeFront.git
 cd FuzeFront
 docker compose -f docker-compose.e2e.yml up -d --build
 docker compose -f docker-compose.e2e.yml ps
@@ -51,7 +51,7 @@ docker compose -f docker-compose.e2e.yml exec -T postgres psql -v ON_ERROR_STOP=
 
 Success: `INSERT 0 1`. Refresh http://localhost:4173, open **Clock** under **APPS** in the sidebar, and it mounts inside the shell showing "Mounted inside FuzeFront: yes" and your signed-in email. The dashboard itself may still say "No applications available"; use the sidebar.
 
-From here, inspect the runtime app registry, the example federated application, routing, and the integration SDK.
+From here, inspect the runtime app registry, the example federated application, routing, and the integration SDK. To see the *full* onboarding contract this shortcut skips — the registration API calls, the manifest shape, auth/routing assumptions, and health/heartbeat — follow [`docs/guides/reference-app-onboarding.md`](guides/reference-app-onboarding.md), which walks `clock-app` through the actual `/api/v1/app-registry` flow a real external app uses.
 
 **Stop:** `docker compose -f docker-compose.e2e.yml down`. Add `-v` to also delete the data (users, registered apps).
 
@@ -87,7 +87,7 @@ helm upgrade --install fuzefront deploy/helm/fuzefront \
 
 Read `docs/SOFTWARE_FACTORY.md`, then join the public architecture review:
 
-https://github.com/izzywdev/FuzeFront/issues/1015
+https://github.com/FuzeOne/FuzeFront/issues/1015
 
 We specifically want concrete failure modes, security concerns, coupling problems, operational risks, and examples where an existing platform solves the problem better.
 
@@ -95,7 +95,7 @@ We specifically want concrete failure modes, security concerns, coupling problem
 
 Open a Design Partner issue or start from:
 
-https://github.com/izzywdev/FuzeFront/issues/1016
+https://github.com/FuzeOne/FuzeFront/issues/1016
 
 Useful evaluation cases include:
 
@@ -117,6 +117,11 @@ For each real evaluation we want to capture:
 - deployment and operational friction;
 - security or governance concerns;
 - whether a second application becomes materially easier than the first.
+
+Want to turn that into a comparable, publishable number instead of an
+anecdote? See [`docs/benchmarks/app-onboarding-benchmark.md`](benchmarks/app-onboarding-benchmark.md) —
+a fixed procedure and results template for exactly the two bullets above
+("time to onboard" and "second app vs. first").
 
 ## Contribute
 

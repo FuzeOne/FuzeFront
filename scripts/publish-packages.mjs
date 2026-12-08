@@ -4,22 +4,24 @@
 // WHY THIS EXISTS INSTEAD OF PLAIN `lerna publish`
 //
 // GitHub Packages requires the npm scope to match the account that OWNS the
-// repository. This repo is owned by the personal account **izzywdev**, so the
-// canonical `@fuzefront/*` names cannot publish there — no `fuzefront` account
-// exists, and the `FuzeOne` org that does exist owns no repositories yet. The
-// previous workflow was gated on an owner that never matched, so lerna no-opped
-// on every run and not one package had ever been published.
+// repository. On 2026-11-06 every Fuze repo moved from the personal account
+// **izzywdev** to the **FuzeOne** org, so the owner scope is now `@fuzeone`.
+// Until then packages published under `@izzywdev`, because that was the only
+// account that actually owned the repo — the long-promised "flip OWNER_SCOPE
+// and the guard once the org transfer happens" that .npmrc and
+// packages-publish.yml both reference. This is that flip.
 //
-// The fix is to publish under the owner's scope while keeping the canonical
-// names in the source tree: `@fuzefront/x` is renamed to
-// `@izzywdev/fuzefront-x` at publish time. That is the same mechanism the
-// interim per-package publishers already used successfully; this generalises it
-// to every package so they stop drifting apart.
+// The canonical names stay put in the source tree and are renamed at publish
+// time: `@fuzefront/x` -> `@fuzeone/fuzefront-x`, and the three packages whose
+// canonical name is already `@izzywdev/fuzefront-x` (identity, api-client,
+// sdk-react) -> `@fuzeone/fuzefront-x`. Packages already named `@fuzeone/*`
+// publish unchanged. That is the same rename mechanism the interim per-package
+// publishers used; this generalises it to every package so they stop drifting.
 //
 // The part those one-offs got wrong, and this does not: **intra-family
-// dependencies are rewritten too.** A published `@izzywdev/fuzefront-chat-ui`
+// dependencies are rewritten too.** A published `@fuzeone/fuzefront-chat-ui`
 // whose dependencies still say `@fuzefront/chat-client` cannot be installed by
-// anyone — that name resolves to nothing on any registry. Every `@fuzefront/*`
+// anyone — that name resolves to nothing on any registry. Every in-family
 // dependency is rewritten to its alias, and `file:`/`workspace:` specifiers
 // (meaningless outside this tree) are replaced with the target's real version.
 //
@@ -53,30 +55,35 @@ import { existsSync } from 'node:fs'
 
 const root = process.cwd()
 const REGISTRY = 'https://npm.pkg.github.com'
-const OWNER_SCOPE = '@izzywdev'
+const OWNER_SCOPE = '@fuzeone'
 
 /**
  * Canonical source-tree scope -> the prefix its packages take under the owner
  * scope at publish time.
  *
- * EVERY canonical scope in the tree needs an entry here. GitHub Packages
+ * EVERY canonical scope in the tree needs an entry here, except the owner scope
+ * itself (`@fuzeone/`), which `aliasFor` passes through. GitHub Packages
  * requires the published scope to equal the account that owns the repository
- * (`izzywdev`), so a name that is neither owner-scoped nor aliased by this map
- * is not publishable at all — `npm publish` answers
+ * (`FuzeOne`), so a name that is neither owner-scoped nor aliased by this map is
+ * not publishable at all — `npm publish` answers
  * `403 permission_denied: The requested installation does not exist`.
  *
- * This map used to be a single `CANONICAL_SCOPE = '@fuzefront/'` constant, and
- * everything else fell through `aliasFor` unchanged. `@fuzeone/*` — a second,
- * deliberate canonical scope (EPIC-17 records the decision: the intended future
- * home is the `fuzeone` org) — therefore went out under its own name and 403'd
- * on every single run. 24 of 25 legs succeeded and the run's conclusion was
- * still `failure`, which destroys the only property this workflow is for: that
- * a green `packages-publish` is evidence the packages actually shipped. See
- * `assertAliasable` for why a future third scope now fails loudly instead.
+ * `@izzywdev/` maps with an EMPTY prefix on purpose. Three packages carry the
+ * old owner in their canonical name — `@izzywdev/fuzefront-identity`,
+ * `-api-client`, `-sdk-react` — from when izzywdev WAS the owner. The name after
+ * `@izzywdev/` already begins `fuzefront-`, so stripping the scope and
+ * prepending `@fuzeone/` yields the same `@fuzeone/fuzefront-*` shape the
+ * `@fuzefront/` entry produces. This re-homes them to the org without a
+ * canonical rename (which would churn every in-tree importer); their published
+ * name simply moves `@izzywdev/fuzefront-x` -> `@fuzeone/fuzefront-x`.
+ *
+ * `assertAliasable` fails the run loudly if a workspace appears under a scope
+ * with no entry here, rather than letting one leg 403 among two dozen greens —
+ * the failure mode that let an earlier unaliased scope ship a red run as green.
  */
 const SCOPE_ALIASES = {
   '@fuzefront/': 'fuzefront-',
-  '@fuzeone/': 'fuzeone-',
+  '@izzywdev/': '',
 }
 
 const DEP_FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies']
@@ -97,8 +104,9 @@ function readJson(path) {
 }
 
 /**
- * `@fuzefront/chat-ui` -> `@izzywdev/fuzefront-chat-ui`.
- * `@fuzeone/selection-lists-ui` -> `@izzywdev/fuzeone-selection-lists-ui`.
+ * `@fuzefront/chat-ui` -> `@fuzeone/fuzefront-chat-ui`.
+ * `@izzywdev/fuzefront-identity` -> `@fuzeone/fuzefront-identity` (empty-prefix alias).
+ * `@fuzeone/selection-lists-ui` -> `@fuzeone/selection-lists-ui` (already owner-scoped).
  *
  * Already-owner-scoped names pass through, and so does everything else —
  * `aliasFor` is also applied to every DEPENDENCY name, where `react` and
@@ -153,17 +161,82 @@ export function assertAliasable(targets) {
   return targets
 }
 
+/**
+ * Fail the whole run if any publish target depends on a workspace that is not
+ * itself publishable through a local (`file:`/`link:`/`workspace:`/`portal:`)
+ * specifier.
+ *
+ * `rewriteForPublish` already refuses this one package at a time — a local
+ * specifier has no version to pin unless its target is a publishable
+ * workspace, and a tarball naming a dependency that resolves nowhere installs
+ * for nobody. But it only refuses inside a matrix leg, at `--dry-run`, which
+ * means the symptom is a single red leg among two dozen green ones. That reads
+ * as flakiness, and it is the same shape of failure `assertAliasable` exists to
+ * pull forward: one package's manifest invalidating a release, discovered one
+ * leg at a time instead of once, up front.
+ *
+ * Measured: @fuzefront/billing-service (a deployable service that was never
+ * meant to publish) gained a `file:` dependency on the private
+ * @fuzefront/billing-types in #1541, which also added both to `workspaces` so
+ * npm could link them. Being non-private, billing-service entered the publish
+ * matrix for the first time and failed its leg on every run for days while the
+ * other 29 went green (fixed in #1640 by marking it private). Nothing failed at
+ * matrix-resolution time, so `verify` stayed green throughout.
+ *
+ * Like `assertAliasable` this throws EARLY, from `publishable()`, before
+ * `--list-json` hands the workflow its matrix — so the run stops with one loud
+ * error naming the package, the dependency and both ways out, instead of
+ * shipping 29 packages and calling the release a failure.
+ */
+export function assertLocalDepsResolvable(targets) {
+  // The predicate is `rewriteForPublish`'s own, exactly: it rewrites a local
+  // specifier to `^${versionByName[name]}` and throws when that is falsy. So a
+  // publishable workspace carrying no version fails there too, and checking
+  // only for the NAME here would let that one case through to a matrix leg —
+  // the very thing this exists to prevent.
+  const versionByName = Object.fromEntries(
+    targets.map(({ pkg }) => [pkg.name, pkg.version])
+  )
+  const bad = []
+  for (const { dir, pkg } of targets) {
+    for (const field of DEP_FIELDS) {
+      for (const [name, spec] of Object.entries(pkg[field] ?? {})) {
+        if (LOCAL_PROTOCOL.test(spec) && !versionByName[name]) {
+          bad.push(`  - ${pkg.name} (${dir}): ${field}.${name} = ${spec}`)
+        }
+      }
+    }
+  }
+  if (bad.length) {
+    throw new Error(
+      `Not publishable — these packages depend on a workspace that does not publish, via a ` +
+        `local specifier that has no version to rewrite to. The published tarball would name a ` +
+        `dependency that resolves on no registry:\n` +
+        bad.join('\n') +
+        `\nEither make the dependency publishable (drop its "private": true, and give it a ` +
+        `version if it has none), or mark the DEPENDENT workspace "private": true if it is a ` +
+        `deployable app rather than a consumable library — every other service and backend app ` +
+        `in this repo is.`
+    )
+  }
+  return targets
+}
+
 function workspaces() {
-  return (readJson(`${root}/package.json`).workspaces ?? []).filter((w) => !w.includes('*'))
+  return (readJson(`${root}/package.json`).workspaces ?? []).filter(
+    w => !w.includes('*')
+  )
 }
 
 /** Publishable = a workspace that is not marked private. One source of truth. */
 function publishable() {
-  return assertAliasable(
-    workspaces()
-      .filter((dir) => existsSync(`${root}/${dir}/package.json`))
-      .map((dir) => ({ dir, pkg: readJson(`${root}/${dir}/package.json`) }))
-      .filter(({ pkg }) => !pkg.private && pkg.name)
+  return assertLocalDepsResolvable(
+    assertAliasable(
+      workspaces()
+        .filter(dir => existsSync(`${root}/${dir}/package.json`))
+        .map(dir => ({ dir, pkg: readJson(`${root}/${dir}/package.json`) }))
+        .filter(({ pkg }) => !pkg.private && pkg.name)
+    )
   )
 }
 
@@ -185,8 +258,9 @@ export function filterTargets(targets, only) {
 }
 
 /**
- * Rewrite a manifest for publication: alias its own name, alias every in-family
- * dependency, and turn local specifiers into real version ranges.
+ * Rewrite a manifest for publication: alias its own name, point in-family
+ * dependencies at the owner scope with npm aliases under their original keys,
+ * and turn local specifiers into real version ranges.
  *
  * Exported so the tests can assert the transform without publishing anything.
  */
@@ -202,9 +276,9 @@ export function rewriteForPublish(pkg, versionByName) {
         rewritten[name] = spec
         continue
       }
+      let range = spec
       if (LOCAL_PROTOCOL.test(spec)) {
-        // `file:../../packages/identity` means nothing to a consumer. Pin the
-        // target's actual version, or the published tarball is uninstallable.
+        // A local path cannot be published; use the target workspace's version.
         const version = versionByName[name]
         if (!version) {
           throw new Error(
@@ -212,10 +286,11 @@ export function rewriteForPublish(pkg, versionByName) {
               `${name} is not a publishable workspace — a consumer could never resolve it`
           )
         }
-        rewritten[alias] = `^${version}`
-      } else {
-        rewritten[alias] = spec
+        range = `^${version}`
       }
+      // Keep the canonical key: emitted JS and .d.ts still import this name.
+      // npm installs the new owner-scoped package under that key.
+      rewritten[name] = alias === name ? range : `npm:${alias}@${range}`
     }
     out[field] = rewritten
   }
@@ -224,9 +299,13 @@ export function rewriteForPublish(pkg, versionByName) {
 
 function alreadyPublished(name, version) {
   try {
-    execFileSync('npm', ['view', `${name}@${version}`, 'version', `--registry=${REGISTRY}`], {
-      stdio: 'pipe',
-    })
+    execFileSync(
+      'npm',
+      ['view', `${name}@${version}`, 'version', `--registry=${REGISTRY}`],
+      {
+        stdio: 'pipe',
+      }
+    )
     return true
   } catch {
     return false
@@ -235,115 +314,124 @@ function alreadyPublished(name, version) {
 
 // Only run the publish loop when invoked as a script. Importing this module
 // (the tests do) must not publish anything.
-const invokedDirectly = process.argv[1]?.endsWith('publish-packages.mjs') ?? false
+const invokedDirectly =
+  process.argv[1]?.endsWith('publish-packages.mjs') ?? false
 if (!invokedDirectly) {
   // eslint-disable-next-line no-empty
 } else {
-main()
+  main()
 }
 
 function main() {
-const allTargets = publishable()
+  const allTargets = publishable()
 
-if (listJson) {
-  // One name per publishable package, for packages-publish.yml's matrix.
-  // Deliberately independent of --dry-run/--only: the matrix needs the full
-  // list to build its legs, not a filtered view of one.
-  console.log(JSON.stringify(allTargets.map(({ pkg }) => pkg.name)))
-  return
-}
-
-if (listDirs) {
-  // One workspace DIRECTORY per publishable package, newline-separated, for
-  // auto-merge.yml's "did this merge touch anything publishable?" test.
-  //
-  // That test used to be a hand-maintained regex of publishable directories —
-  // a second source of truth for a question this file already answers, and it
-  // had already drifted twice (api-client/, sdk/ and config-client/ were all
-  // missing, so their releases were invisible). It now builds its pattern from
-  // this output, so adding a workspace can no longer silently fail to publish.
-  for (const { dir } of allTargets) console.log(dir)
-  return
-}
-
-// versionByName always comes from the FULL set, even under --only: a local
-// dependency's version is needed for the rewrite whether or not that
-// dependency is this leg's publish target (it may already be published).
-const versionByName = Object.fromEntries(allTargets.map(({ pkg }) => [pkg.name, pkg.version]))
-const targets = filterTargets(allTargets, only)
-
-console.log(`publish-packages: ${targets.length} publishable package(s)${dryRun ? ' (dry run)' : ''}\n`)
-
-const skipped = []
-const published = []
-const failed = []
-
-for (const { dir, pkg } of targets) {
-  const manifestPath = `${root}/${dir}/package.json`
-  const original = readFileSync(manifestPath, 'utf8')
-  let rewritten
-  try {
-    rewritten = rewriteForPublish(pkg, versionByName)
-  } catch (err) {
-    failed.push(`${pkg.name}: ${err.message}`)
-    console.error(`  ✗ ${pkg.name} — ${err.message}`)
-    continue
+  if (listJson) {
+    // One name per publishable package, for packages-publish.yml's matrix.
+    // Deliberately independent of --dry-run/--only: the matrix needs the full
+    // list to build its legs, not a filtered view of one.
+    console.log(JSON.stringify(allTargets.map(({ pkg }) => pkg.name)))
+    return
   }
 
-  const target = `${rewritten.name}@${pkg.version}`
-
-  if (dryRun) {
-    const renamedDeps = DEP_FIELDS.flatMap((f) =>
-      Object.keys(rewritten[f] ?? {}).filter((n) => !(pkg[f] ?? {})[n])
-    )
-    console.log(
-      `  → ${pkg.name} -> ${target}` +
-        (renamedDeps.length ? `  (deps rewritten: ${renamedDeps.join(', ')})` : '')
-    )
-    continue
+  if (listDirs) {
+    // One workspace DIRECTORY per publishable package, newline-separated, for
+    // auto-merge.yml's "did this merge touch anything publishable?" test.
+    //
+    // That test used to be a hand-maintained regex of publishable directories —
+    // a second source of truth for a question this file already answers, and it
+    // had already drifted twice (api-client/, sdk/ and config-client/ were all
+    // missing, so their releases were invisible). It now builds its pattern from
+    // this output, so adding a workspace can no longer silently fail to publish.
+    for (const { dir } of allTargets) console.log(dir)
+    return
   }
 
-  if (alreadyPublished(rewritten.name, pkg.version)) {
-    skipped.push(target)
-    console.log(`  = ${target} already published — skipping`)
-    continue
-  }
+  // versionByName always comes from the FULL set, even under --only: a local
+  // dependency's version is needed for the rewrite whether or not that
+  // dependency is this leg's publish target (it may already be published).
+  const versionByName = Object.fromEntries(
+    allTargets.map(({ pkg }) => [pkg.name, pkg.version])
+  )
+  const targets = filterTargets(allTargets, only)
 
-  try {
-    // Write the aliased manifest, publish, then ALWAYS restore. Leaving a
-    // renamed manifest behind would break every workspace link in the job.
-    writeFileSync(manifestPath, JSON.stringify(rewritten, null, 2) + '\n')
-    execFileSync('npm', ['publish', `--registry=${REGISTRY}`], {
-      cwd: `${root}/${dir}`,
-      stdio: 'inherit',
-    })
-    published.push(target)
-    console.log(`  ✓ ${target}`)
-  } catch (err) {
-    // The interim per-package publishers still run on the same push, so two
-    // jobs can pass the existence check and then both publish. The loser gets a
-    // 409. That is a race, not a fault — if the version is in the registry now,
-    // the release succeeded and whose upload won does not matter.
+  console.log(
+    `publish-packages: ${targets.length} publishable package(s)${dryRun ? ' (dry run)' : ''}\n`
+  )
+
+  const skipped = []
+  const published = []
+  const failed = []
+
+  for (const { dir, pkg } of targets) {
+    const manifestPath = `${root}/${dir}/package.json`
+    const original = readFileSync(manifestPath, 'utf8')
+    let rewritten
+    try {
+      rewritten = rewriteForPublish(pkg, versionByName)
+    } catch (err) {
+      failed.push(`${pkg.name}: ${err.message}`)
+      console.error(`  ✗ ${pkg.name} — ${err.message}`)
+      continue
+    }
+
+    const target = `${rewritten.name}@${pkg.version}`
+
+    if (dryRun) {
+      const renamedDeps = DEP_FIELDS.flatMap(f =>
+        Object.keys(rewritten[f] ?? {}).filter(n => !(pkg[f] ?? {})[n])
+      )
+      console.log(
+        `  → ${pkg.name} -> ${target}` +
+          (renamedDeps.length
+            ? `  (deps rewritten: ${renamedDeps.join(', ')})`
+            : '')
+      )
+      continue
+    }
+
     if (alreadyPublished(rewritten.name, pkg.version)) {
       skipped.push(target)
-      console.log(`  = ${target} published concurrently by another job — treating as done`)
-    } else {
-      failed.push(`${target}: ${err.message}`)
-      console.error(`  ✗ ${target} — ${err.message}`)
+      console.log(`  = ${target} already published — skipping`)
+      continue
     }
-  } finally {
-    writeFileSync(manifestPath, original)
-  }
-}
 
-if (!dryRun) {
-  console.log(
-    `\npublish-packages: ${published.length} published, ${skipped.length} skipped, ${failed.length} failed`
-  )
-}
-if (failed.length) {
-  console.error('\nFailures:')
-  for (const f of failed) console.error(`  ✗ ${f}`)
-  process.exit(1)
-}
+    try {
+      // Write the aliased manifest, publish, then ALWAYS restore. Leaving a
+      // renamed manifest behind would break every workspace link in the job.
+      writeFileSync(manifestPath, JSON.stringify(rewritten, null, 2) + '\n')
+      execFileSync('npm', ['publish', `--registry=${REGISTRY}`], {
+        cwd: `${root}/${dir}`,
+        stdio: 'inherit',
+      })
+      published.push(target)
+      console.log(`  ✓ ${target}`)
+    } catch (err) {
+      // The interim per-package publishers still run on the same push, so two
+      // jobs can pass the existence check and then both publish. The loser gets a
+      // 409. That is a race, not a fault — if the version is in the registry now,
+      // the release succeeded and whose upload won does not matter.
+      if (alreadyPublished(rewritten.name, pkg.version)) {
+        skipped.push(target)
+        console.log(
+          `  = ${target} published concurrently by another job — treating as done`
+        )
+      } else {
+        failed.push(`${target}: ${err.message}`)
+        console.error(`  ✗ ${target} — ${err.message}`)
+      }
+    } finally {
+      writeFileSync(manifestPath, original)
+    }
+  }
+
+  if (!dryRun) {
+    console.log(
+      `\npublish-packages: ${published.length} published, ${skipped.length} skipped, ${failed.length} failed`
+    )
+  }
+  if (failed.length) {
+    console.error('\nFailures:')
+    for (const f of failed) console.error(`  ✗ ${f}`)
+    process.exit(1)
+  }
 }

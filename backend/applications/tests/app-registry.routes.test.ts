@@ -15,10 +15,15 @@ interface Row {
 const store: { rows: Row[] } = { rows: [] }
 
 function makeQuery(table: string) {
-  if (table !== 'apps' && table !== 'organization_memberships') {
+  if (table !== 'apps' && table !== 'organization_memberships' && table !== 'organizations') {
     throw new Error(`fake-knex: unexpected table ${table}`)
   }
-  let dataset = table === 'apps' ? store.rows : (store as any).memberships || []
+  let dataset =
+    table === 'apps'
+      ? store.rows
+      : table === 'organizations'
+        ? (store as any).organizations || []
+        : (store as any).memberships || []
   const predicates: ((r: Row) => boolean)[] = []
   let orderKeys: { col: string; dir: 'asc' | 'desc' }[] = []
   let limitN: number | undefined
@@ -248,11 +253,13 @@ setAppRegistryEmitter(stubEmitter)
 let writeFlag = true
 let kafkaFlag = true
 let creatorFlag = false
+let privateOnlyFlag = false
 setFlagClient({
   getBooleanValue: async (key: string, def: boolean) => {
     if (key === FLAGS.V1_REGISTRY_WRITE) return writeFlag
     if (key === FLAGS.KAFKA_EVENTS_KILL_SWITCH) return kafkaFlag
     if (key === FLAGS.CREATOR_OWNERSHIP) return creatorFlag
+    if (key === FLAGS.PRIVATE_OWNER_ONLY) return privateOnlyFlag
     return def
   },
 })
@@ -303,12 +310,16 @@ beforeEach(() => {
   ;(store as any).memberships = [
     { user_id: 'user-a', organization_id: orgA, status: 'active', role: 'admin' },
     { user_id: 'user-b', organization_id: orgB, status: 'active', role: 'admin' },
+    // FFRNT-379: platform admin = admin-or-higher on the ROOT org (not the role string).
+    { user_id: 'admin', organization_id: '00000000-0000-0000-0000-000000000010', status: 'active', role: 'admin' },
   ]
+  ;(store as any).organizations = []
   emitted.length = 0
   permitGrant = true
   writeFlag = true
   kafkaFlag = true
   creatorFlag = false
+  privateOnlyFlag = false
 })
 
 describe('registerApp', () => {
@@ -941,6 +952,105 @@ describe('creator ownership', () => {
     creatorInfo = { isCurrentMember: false, displayName: null }
     const res = await request(app).get('/api/v1/app-registry/apps/mine').set(asUser(userA))
     expect(res.body.creator).toEqual({ userId: fromUuid('user', creatorUuid), isCurrentMember: false })
+  })
+
+  // FFRNT-379 P2 — private-owner-only's creator arm reads created_by_user_id, so
+  // registration must persist it even with creator-ownership OFF; otherwise the
+  // creator is locked out of their own private app (and the activate 404s).
+  describe('private-owner-only ON, creator-ownership OFF: register -> activate', () => {
+    const privateManifest = () => manifest('secret', { visibility: 'private' })
+    const otherUuid = '44444444-4444-4444-8444-444444444444'
+
+    it('persists created_by, creator reads + activates it, creator role/DTO stay off', async () => {
+      privateOnlyFlag = true
+      creatorFlag = false
+      const reg = await register(human, { manifest: privateManifest() })
+      expect(reg.status).toBe(201)
+      expect(store.rows[0].created_by_user_id).toBe(creatorUuid)
+      // creator-ownership behavior unchanged: no Permit role, no DTO fields.
+      expect(assigned).toEqual([])
+      expect(reg.body).not.toHaveProperty('createdBy')
+      expect(reg.body).not.toHaveProperty('creator')
+
+      const get = await request(app).get('/api/v1/app-registry/apps/secret').set(asUser(human))
+      expect(get.status).toBe(200)
+      const act = await request(app).post('/api/v1/app-registry/apps/secret/activate').set(asUser(human))
+      expect(act.status).toBe(200)
+      expect(act.body.status).toBe('activated')
+    })
+
+    it('a different member of the owning org cannot read the private app (404)', async () => {
+      privateOnlyFlag = true
+      await register(human, { manifest: privateManifest() })
+      ;(store as any).memberships.push({ user_id: otherUuid, organization_id: orgA, status: 'active', role: 'member' })
+      const get = await request(app)
+        .get('/api/v1/app-registry/apps/secret')
+        .set(asUser({ id: otherUuid, roles: ['user'] }))
+      expect(get.status).toBe(404)
+    })
+
+    it('both flags OFF: created_by is not persisted (unchanged)', async () => {
+      privateOnlyFlag = false
+      creatorFlag = false
+      await register(human, { manifest: privateManifest() })
+      expect(store.rows[0].created_by_user_id ?? null).toBeNull()
+    })
+  })
+
+  describe('creator.contactEmail visibility (owning-org members + platform admins only)', () => {
+    const EMAIL = 'casey@example.com'
+    const get = (u: any) => request(app).get('/api/v1/app-registry/apps/mine').set(asUser(u))
+    const list = (u: any) => request(app).get('/api/v1/app-registry/apps').set(asUser(u))
+
+    beforeEach(async () => {
+      creatorFlag = true
+      creatorInfo = { isCurrentMember: true, displayName: 'Casey Creator', contactEmail: EMAIL } as any
+      // A PUBLIC app owned by orgA, so outside-org users can read it.
+      const reg = await register(human, { manifest: manifest('mine', { visibility: 'public' }) })
+      expect(reg.status).toBe(201)
+      // The in-memory store's list() filters on columns registration doesn't set.
+      Object.assign(store.rows[0], { visibility: 'public', nav_rank: 0, nav_order: 0 })
+    })
+
+    it('(1) same-org member caller sees contactEmail (GET /apps/:slug and GET /apps)', async () => {
+      const res = await get(userA)
+      expect(res.status).toBe(200)
+      expect(res.body.creator.contactEmail).toBe(EMAIL)
+      const l = await list(userA)
+      expect(l.body.apps.find((a: any) => a.slug === 'mine').creator.contactEmail).toBe(EMAIL)
+    })
+
+    it('(2) platform admin sees contactEmail', async () => {
+      expect((await get(admin)).body.creator.contactEmail).toBe(EMAIL)
+    })
+
+    it('(3) outside-org caller reading the public app: displayName stays, contactEmail is OMITTED', async () => {
+      const res = await get(userB)
+      expect(res.status).toBe(200)
+      expect(res.body.creator).toEqual({
+        userId: fromUuid('user', creatorUuid),
+        isCurrentMember: true,
+        displayName: 'Casey Creator',
+      })
+      expect(JSON.stringify(res.body)).not.toContain(EMAIL)
+      const l = await list(userB)
+      expect(JSON.stringify(l.body)).not.toContain(EMAIL)
+      expect(l.body.apps.find((a: any) => a.slug === 'mine').creator.displayName).toBe('Casey Creator')
+    })
+
+    it('the synthetic consumer/registration identity (role admin) never gets the email', async () => {
+      const res = await get({ id: 'consumer-registration', roles: ['admin'] })
+      expect(res.status).toBe(200)
+      expect(JSON.stringify(res.body)).not.toContain(EMAIL)
+    })
+
+    it('unresolvable caller context fails closed (omitted)', async () => {
+      const { canSeeCreatorContact } = await import('../src/app-registry/app-dto')
+      expect(canSeeCreatorContact(null, orgA)).toBe(false)
+      expect(canSeeCreatorContact(undefined, orgA)).toBe(false)
+      expect(canSeeCreatorContact({ userId: 'u', organizationIds: [], isPlatformAdmin: false }, orgA)).toBe(false)
+      expect(canSeeCreatorContact({ userId: 'u', organizationIds: [orgA], isPlatformAdmin: false }, null)).toBe(false)
+    })
   })
 
   it('flag OFF: nothing written, no role assigned, DTO byte-identical (no createdBy/creator keys)', async () => {

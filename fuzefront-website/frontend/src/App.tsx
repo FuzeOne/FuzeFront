@@ -1,5 +1,5 @@
 import React from 'react'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AnalyticsProvider } from './contexts/AnalyticsContext'
 import { NotificationProvider } from './contexts/NotificationContext'
 import { Header } from './components/Header'
@@ -16,7 +16,6 @@ import { SolutionsPage } from './pages/SolutionsPage'
 import { IndustriesPage } from './pages/IndustriesPage'
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage'
 import { TermsPage } from './pages/TermsPage'
-import { FuzeHubPage } from './pages/FuzeHubPage'
 import { CareersPage } from './pages/CareersPage'
 import { PressPage } from './pages/PressPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -44,7 +43,7 @@ function AppLayout() {
           IconTile/Container on /contact, /pricing, /careers) resolves
           --text-secondary/--text-tertiary/etc. against the light palette
           instead of silently inheriting the dark-theme default meant for the
-          chrome. Ported from #1176 (izzywdev/FuzeFront#1176), which fixes
+          chrome. Ported from #1176 (FuzeOne/FuzeFront#1176), which fixes
           this at the root; this port makes this PR green independently of
           which of the two merges first. */}
       <main className="flex-1" data-theme="light">
@@ -60,7 +59,10 @@ function AppLayout() {
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/terms" element={<TermsPage />} />
-          <Route path="/fuzehub" element={<FuzeHubPage />} />
+          {/* FuzeHub was never one of the factory's real 10 products —
+              redirect any indexed/bookmarked links to the real catalog
+              instead of 404ing them. */}
+          <Route path="/fuzehub" element={<Navigate to="/products" replace />} />
           <Route path="/careers" element={<CareersPage />} />
           <Route path="/press" element={<PressPage />} />
           <Route path="*" element={<NotFoundPage />} />

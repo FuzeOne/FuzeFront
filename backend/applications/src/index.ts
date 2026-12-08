@@ -29,6 +29,7 @@ import appRegistryRoutes from './routes/app-registry'
 import portalCatalogRoutes from './routes/portal-catalog'
 import appBuildsRoutes from './routes/app-builds'
 import { ensureBuiltins } from './app-registry/builtins'
+import { provisionDefaultInstalls } from './app-registry/default-installs'
 import { initFeatureFlags } from './config/feature-flags'
 import { initializeSocketIO } from './sockets/socketHandler'
 import { configureIdentity } from '@izzywdev/fuzefront-identity'
@@ -222,15 +223,12 @@ async function startServer() {
     console.log('🔄 Starting FuzeFront applications-service...')
 
     // Dual-accept window for the platform spine types (FFRNT-185 / §8).
-    // The input boundary must track the OUTPUT wire form, which is governed by
-    // the `fuzefront.identity.prefixed-ids` release flag. That flag defaults
-    // OFF and is NOT force-enabled in prod, so every API response still emits
-    // BARE UUIDs (visible e.g. as the org id in the portal). Closing this
-    // window to prefixed-only while output is bare rejects every id the
-    // frontend round-trips — it made org-scoped app installs 422 with
-    // LEGACY_NOT_PERMITTED. parseId still accepts prefixed ids regardless, so
-    // listing these is purely additive; EMPTY this set only once prefixed-id
-    // OUTPUT is confirmed GA (governance/identifier-standard.md §8).
+    // Output is ALWAYS the TypeID wire form now (the prefixed-ids release flag
+    // was retired at 100 %), but INPUT still accepts bare
+    // UUIDs for these types: older clients, cached shells and JWT-derived ids
+    // may still send them. Emptying this set is a separate, behaviour-changing
+    // step (it starts rejecting bare UUIDs) — see
+    // docs/planning/identity-rollout-ffrnt-185.md (governance/identifier-standard.md §8).
     configureIdentity({
       legacyUuidTypes: new Set<EntityType>([
         'organization',
@@ -264,6 +262,11 @@ async function startServer() {
     await ensureBuiltins().catch(err =>
       console.error('⚠️  [applications-service] ensureBuiltins failed:', err)
     )
+
+    // Provision operator-configured default app installs (default_install_*),
+    // AFTER built-ins exist. Idempotent: backfills existing users/orgs and picks
+    // up anything new since the last boot. Best-effort; never aborts startup.
+    await provisionDefaultInstalls()
 
     // Install the OpenFeature/Unleash provider so app-registry flags actually
     // consult Unleash. Non-fatal: on failure they keep their in-code fail-safe

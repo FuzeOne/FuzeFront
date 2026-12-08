@@ -1,6 +1,6 @@
 /**
  * Feature flag for JWKS-based verification of S2S (service-to-service)
- * client_credentials tokens (izzywdev/FuzeFront#648 — platform S2S identity
+ * client_credentials tokens (FuzeOne/FuzeFront#648 — platform S2S identity
  * foundation).
  *
  * RELEASE flag — default OFF, per the feature-flags skill. `verifyMachineTokenViaJwks`

@@ -10,6 +10,7 @@ import {
   type OrgTreeNode,
 } from '@fuzefront/identity-ui'
 import { User, useCurrentUser, useOrganizations, useAppContext, ROOT_ORG_ID } from '../lib/shared'
+import { isSwitcherContextOrg } from '../lib/orgMembership'
 import { isEmployeeUser } from '../utils/employee'
 import { useAccounts } from '../contexts/AccountsContext'
 import { usePermissions } from './PermissionGate'
@@ -387,9 +388,16 @@ export function OrganizationSwitcherSection({
   const rawOrganizations =
     contextOrganizations.length > 0 ? contextOrganizations : (fetched ?? [])
 
-  // Non-employees ("facebook members") cannot switch to the root platform org
+  // Non-employees ("facebook members") cannot switch to the root platform org.
+  // The reconciled switcher additionally offers only real, non-personal
+  // memberships (isSwitcherContextOrg) — Personal is its own row above.
   const organizations = rawOrganizations.filter(
-    org => isEmployee || org.id !== ROOT_ORG_ID
+    org =>
+      (isEmployee || org.id !== ROOT_ORG_ID) &&
+      // `rawOrganizations` (the full list) so isSwitcherContextOrg can tell an
+      // over-reclassified personal org that IS the Personal context from a
+      // distinct collision-case tenant that must stay selectable.
+      (!personalContextEnabled || isSwitcherContextOrg(org, rawOrganizations))
   )
 
   const load = useCallback(async () => {
