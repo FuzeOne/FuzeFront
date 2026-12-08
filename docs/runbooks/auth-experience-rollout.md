@@ -113,8 +113,8 @@ before judging a "still OFF" result.
 ### 2. Frontend flag ON (build, then GitOps)
 
 ```bash
-gh variable set VITE_FF_AUTH_EXPERIENCE --body true -R izzywdev/FuzeFront
-gh workflow run release.yml -R izzywdev/FuzeFront -f reason='enable fuzefront.auth.experience frontend'
+gh variable set VITE_FF_AUTH_EXPERIENCE --body true -R FuzeOne/FuzeFront
+gh workflow run release.yml -R FuzeOne/FuzeFront -f reason='enable fuzefront.auth.experience frontend'
 ```
 
 `release.yml` builds and pushes the frontend image, then opens the checked PR
@@ -146,8 +146,8 @@ in the degraded mode in the table above, which still signs users up. To also
 retire the new UI, set the repo variable back to `false` and rebuild:
 
 ```bash
-gh variable set VITE_FF_AUTH_EXPERIENCE --body false -R izzywdev/FuzeFront
-gh workflow run release.yml -R izzywdev/FuzeFront -f reason='disable fuzefront.auth.experience frontend'
+gh variable set VITE_FF_AUTH_EXPERIENCE --body false -R FuzeOne/FuzeFront
+gh workflow run release.yml -R FuzeOne/FuzeFront -f reason='disable fuzefront.auth.experience frontend'
 ```
 
 A release flag gates the code path going forward; accounts already created stay.

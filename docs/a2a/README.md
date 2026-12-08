@@ -9,13 +9,13 @@
 > `ghcr.io/izzywdev/fuzeagent-a2a` names a now-**abandoned** image (last
 > pushed 2026-08-24, still anonymously pullable but no longer built by
 > anything); the chart now correctly points at `ghcr.io/izzywdev/fuze-a2a`,
-> which is what `izzywdev/FuzeAgent`'s `release.yml` actually builds and
+> which is what `FuzeOne/FuzeAgent`'s `release.yml` actually builds and
 > publishes today, and what its own `a2a-shared/values-prod.yaml` uses. Left
 > the historical narrative below as written (it was accurate when this
 > document was authored) rather than rewriting it.
 >
 > **Open cross-repo question, not resolved here (out of this agent's scope —
-> single-repo, no cross-repo architecture calls):** `izzywdev/FuzeAgent`'s
+> single-repo, no cross-repo architecture calls):** `FuzeOne/FuzeAgent`'s
 > `deploy/helm/a2a-shared/values-prod.yaml` also lists a `FuzeFront` tenant
 > entry (currently behind that file's own "STILL DO NOT MERGE" GO-LIVE gate).
 > If that shared-server rollout proceeds while this repo's own per-product
@@ -42,13 +42,13 @@
 > (values-prod.yaml) must be the **global** issuer the providers mint under —
 > corrected in the same change; verify the exact string against a minted token
 > before merge (command in the values-prod comment). Still outstanding for the
-> live round-trip: the caller-side token fetch in izzywdev/FuzeAgent's
+> live round-trip: the caller-side token fetch in FuzeOne/FuzeAgent's
 > `a2a-shared` runtime, and `providesTo` backfill on the callee (authz.md §3).
 
 **There is no A2A server in this repo, and there should not be one.** The shared
 A2A runtime (Claude-driven, one image, zero product logic — system prompt,
 skills, and tool access all arrive as mounted/env configuration) already
-exists generically in `izzywdev/FuzeAgent`:
+exists generically in `FuzeOne/FuzeAgent`:
 
 - `agent-templates/a2a/` — the server/adapter (Python, `python -m a2a.runtime`).
   It is a thin translation layer over the existing Managed-Agents provider seam
@@ -59,7 +59,7 @@ exists generically in `izzywdev/FuzeAgent`:
   prod as the shared multi-tenant server (`namespace: fuzeagent`). The **same**
   image and **same** values document also support a **per-product pod**
   serving exactly one tenant (contract v1.2.0 added `a2a.inClusterUrl` for
-  this) — see `izzywdev/FuzeAgent`'s `docs/a2a/per-product-pod.md` for the
+  this) — see `FuzeOne/FuzeAgent`'s `docs/a2a/per-product-pod.md` for the
   full recipe.
 - `ghcr.io/izzywdev/fuzeagent-a2a` — the published image both topologies run.
 
@@ -75,7 +75,7 @@ each remaining piece.
 Run `scripts/verify-a2a-card.sh --test-rejection` from the repo root. It:
 
 1. Fetches the **real, authoritative** `card_generator.py` from a pinned
-   `izzywdev/FuzeAgent` commit (no reimplementation — the projection algorithm
+   `FuzeOne/FuzeAgent` commit (no reimplementation — the projection algorithm
    has exactly one owner).
 2. Projects a card from THIS repo's `.fuze/manifest.json` +
    `agent-templates/roles/*/role.json` and validates it against the frozen
@@ -138,7 +138,7 @@ config value) — not a solo backend change.
 ### 2. Deployment — devops-engineer
 
 FuzeFront's own Helm chart (`deploy/helm/fuzefront/`) does not yet deploy a
-per-product A2A pod. Per `izzywdev/FuzeAgent`'s `docs/a2a/per-product-pod.md`
+per-product A2A pod. Per `FuzeOne/FuzeAgent`'s `docs/a2a/per-product-pod.md`
 (the canonical recipe — do not re-derive it), the chart needs an `a2a:` values
 block and a Deployment/Service/ConfigMap set mirroring
 `deploy/helm/fuzefront/templates/mcp-gateway.yaml`'s shape, but running the
@@ -162,7 +162,7 @@ a2a:
     keySecretRef: { name: a2a-card-signing, key: jws.key }
   tenants:
     - tenant: FuzeFront
-      repo: izzywdev/FuzeFront
+      repo: FuzeOne/FuzeFront
       ref: master   # NOT main — FuzeFront's default branch is master
       enabled: true
       entryRole: app-shell-platform
@@ -199,7 +199,7 @@ and no manifest/role change is needed from that surface for this PR. The one
 thing worth recording for its "contract currency" duty: this repo now vendors
 nothing from the frozen contract permanently — `scripts/verify-a2a-card.sh`
 fetches a **pinned commit** (`FUZEAGENT_REF` at the top of the script) on
-every run. If `izzywdev/FuzeAgent`'s `agent-templates/contracts/a2a/v1/VERSION`
+every run. If `FuzeOne/FuzeAgent`'s `agent-templates/contracts/a2a/v1/VERSION`
 bumps in a way that changes projection, bump `FUZEAGENT_REF` here too — that
 is squarely "contract currency" and belongs to `a2a-maintainer`'s upkeep pass.
 
@@ -212,7 +212,7 @@ is squarely "contract currency" and belongs to `a2a-maintainer`'s upkeep pass.
   must now be kept in sync by hand — the exact failure mode a shared image
   exists to prevent.
 - **No new build+publish CI workflow.** `ghcr.io/izzywdev/fuzeagent-a2a` is
-  already built and published by `izzywdev/FuzeAgent`'s own CI. FuzeFront
+  already built and published by `FuzeOne/FuzeAgent`'s own CI. FuzeFront
   consumes it by tag; it does not build it.
 - **No Helm chart/template.** Named above as devops-engineer's slice, with
   the exact values spelled out so it is a direct transcription, not a design

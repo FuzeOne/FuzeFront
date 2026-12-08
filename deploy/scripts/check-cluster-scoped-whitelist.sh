@@ -34,7 +34,7 @@
 #
 #   deploy/argocd/project.yaml            (this repo)  — Namespace + ClusterRole
 #                                                        + ClusterRoleBinding
-#   argocd/projects/fuzefront.yaml  (izzywdev/FuzeInfra) — Namespace ONLY
+#   argocd/projects/fuzefront.yaml  (FuzeOne/FuzeInfra) — Namespace ONLY
 #
 # This check gates against THIS REPO's copy, deliberately, because that is the
 # one the cluster holds and the one the owner ruled should be authoritative:

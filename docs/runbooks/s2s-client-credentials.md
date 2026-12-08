@@ -1,6 +1,6 @@
 # Platform S2S identity — onboarding a new client_credentials consumer
 
-> izzywdev/FuzeFront#648 — "Authentik M2M client_credentials — platform S2S
+> FuzeOne/FuzeFront#648 — "Authentik M2M client_credentials — platform S2S
 > identity foundation". This runbook covers the FuzeFront-side primitives this
 > issue delivered. It does **not** cover migrating any specific pre-shared-token
 > channel (LiteLLM, custom-hostname-api, ChromaDB tenant tokens, FuzeCall's

@@ -16,11 +16,11 @@ Distributed as a GitHub Release asset, like `fuzefront-identity` and
 `fuzefront-service-auth`:
 
 ```bash
-pip install https://github.com/izzywdev/FuzeFront/releases/download/auth-py-v0.2.0/fuzefront_auth-0.2.0-py3-none-any.whl
+pip install https://github.com/FuzeOne/FuzeFront/releases/download/auth-py-v0.2.0/fuzefront_auth-0.2.0-py3-none-any.whl
 
 # with a framework adapter:
-pip install "fuzefront-auth[flask] @ https://github.com/izzywdev/FuzeFront/releases/download/auth-py-v0.2.0/fuzefront_auth-0.2.0-py3-none-any.whl"
-pip install "fuzefront-auth[fastapi] @ https://github.com/izzywdev/FuzeFront/releases/download/auth-py-v0.2.0/fuzefront_auth-0.2.0-py3-none-any.whl"
+pip install "fuzefront-auth[flask] @ https://github.com/FuzeOne/FuzeFront/releases/download/auth-py-v0.2.0/fuzefront_auth-0.2.0-py3-none-any.whl"
+pip install "fuzefront-auth[fastapi] @ https://github.com/FuzeOne/FuzeFront/releases/download/auth-py-v0.2.0/fuzefront_auth-0.2.0-py3-none-any.whl"
 ```
 
 ## Modes

@@ -36,7 +36,7 @@ for (const t of process.argv.slice(2)) {
 }
 
 if (!existsSync(SRC_DIR) || !statSync(SRC_DIR).isDirectory()) {
-  console.error(`No agent defs found at ${SRC_DIR}. Run this from a checkout of the hub (izzywdev/FuzeFront).`);
+  console.error(`No agent defs found at ${SRC_DIR}. Run this from a checkout of the hub (FuzeOne/FuzeFront).`);
   process.exit(2);
 }
 

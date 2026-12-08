@@ -175,7 +175,7 @@ export class PermitAuthorizationProvider implements AuthorizationProvider {
     // `backend/src/utils/permit/machine-roles.ts` (create, tolerate a 409 as
     // "already exists", then assign) — without it, the FIRST grant for any new
     // resource instance would fail outright, which would have made the
-    // ServiceEndpoint:invoke S2S flow (izzywdev/FuzeFront#648) unusable through
+    // ServiceEndpoint:invoke S2S flow (FuzeOne/FuzeFront#648) unusable through
     // this generic endpoint despite the contract already supporting it.
     if (req.resource?.key) {
       try {

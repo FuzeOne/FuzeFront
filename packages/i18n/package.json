@@ -35,7 +35,7 @@
   "homepage": "https://fuzefront.dev",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/izzywdev/FuzeFront.git",
+    "url": "git+https://github.com/FuzeOne/FuzeFront.git",
     "directory": "packages/i18n"
   },
   "bugs": {

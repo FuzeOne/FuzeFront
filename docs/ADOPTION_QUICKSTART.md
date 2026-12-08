@@ -13,7 +13,7 @@ The self-contained local stack is `docker-compose.e2e.yml` — the same one CI r
 **1. Start the stack** (the first build takes several minutes):
 
 ```bash
-git clone https://github.com/izzywdev/FuzeFront.git
+git clone https://github.com/FuzeOne/FuzeFront.git
 cd FuzeFront
 docker compose -f docker-compose.e2e.yml up -d --build
 docker compose -f docker-compose.e2e.yml ps
@@ -87,7 +87,7 @@ helm upgrade --install fuzefront deploy/helm/fuzefront \
 
 Read `docs/SOFTWARE_FACTORY.md`, then join the public architecture review:
 
-https://github.com/izzywdev/FuzeFront/issues/1015
+https://github.com/FuzeOne/FuzeFront/issues/1015
 
 We specifically want concrete failure modes, security concerns, coupling problems, operational risks, and examples where an existing platform solves the problem better.
 
@@ -95,7 +95,7 @@ We specifically want concrete failure modes, security concerns, coupling problem
 
 Open a Design Partner issue or start from:
 
-https://github.com/izzywdev/FuzeFront/issues/1016
+https://github.com/FuzeOne/FuzeFront/issues/1016
 
 Useful evaluation cases include:
 

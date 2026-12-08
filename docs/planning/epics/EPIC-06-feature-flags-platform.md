@@ -2,7 +2,7 @@
 key: FF-EPIC-06
 title: Feature flags — deploy Unleash (FuzeFront-hosted) + build @fuzefront/feature-flags (OpenFeature) client
 label: [fuzefront, feature-flags, platform, devops]
-github: https://github.com/izzywdev/FuzeFront/issues/116
+github: https://github.com/FuzeOne/FuzeFront/issues/116
 status: ready
 priority: Medium
 domain: Platform
@@ -18,7 +18,7 @@ domain: Platform
 | **Owner** | Orchestrator (`devops-engineer` for Unleash deploy; `backend-engineer` for the client pkg; `feature-flags-engineer` owns taxonomy/admin) |
 | **Target Release** | Next deploy window (PR only — no prod deploy) |
 | **Effort Estimate** | L |
-| **GitHub** | [#116](https://github.com/izzywdev/FuzeFront/issues/116) |
+| **GitHub** | [#116](https://github.com/FuzeOne/FuzeFront/issues/116) |
 
 ---
 
@@ -77,7 +77,7 @@ domain: Platform
 - **Blocked By:** `fuzeinfra-postgres` availability (consumer model).
 
 ### 📎 References
-- GitHub issue: https://github.com/izzywdev/FuzeFront/issues/116
+- GitHub issue: https://github.com/FuzeOne/FuzeFront/issues/116
 - `deploy/helm/fuzefront/`; `billing-db-bootstrap` pattern; `deploy/scripts/seal-secret.sh`
 
 ---
