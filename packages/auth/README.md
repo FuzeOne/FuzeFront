@@ -1,7 +1,7 @@
 # @izzywdev/fuzefront-auth
 
 The consumable **authN/authZ client** for the FuzeFront family (resolves
-[#117](https://github.com/izzywdev/FuzeFront/issues/117)). Every product verifies
+[#117](https://github.com/FuzeOne/FuzeFront/issues/117)). Every product verifies
 tokens and gates routes through this one package, so identity handling — and the
 eventual federated-JWKS migration — is uniform across the family.
 

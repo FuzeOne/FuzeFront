@@ -15,7 +15,7 @@ name: Infra request → FuzeInfra
 #
 # FuzeFront holds NO Contabo/cluster creds — only FUZEINFRA_DISPATCH_TOKEN, a
 # narrowly-scoped token whose ONLY power is to fire a repository_dispatch on
-# izzywdev/FuzeInfra. FuzeInfra's `on: repository_dispatch: types: [infra-request]`
+# FuzeOne/FuzeInfra. FuzeInfra's `on: repository_dispatch: types: [infra-request]`
 # handler validates the request against its whitelist (never applies foreign HCL
 # verbatim) and applies via its own state/creds (gated PR/plan as configured).
 on:
@@ -68,5 +68,5 @@ jobs:
             --arg changed "${{ steps.changed.outputs.paths }}" \
             --argjson requests "$REQUESTS" \
             '{event_type:"infra-request", client_payload:{repo:$repo, ref:$ref, changed:$changed, requests:$requests}}' \
-            | gh api repos/izzywdev/FuzeInfra/dispatches --input -
-          echo "Dispatched infra-request ($(echo "$REQUESTS" | jq -c 'length') node(s)) → izzywdev/FuzeInfra (ref ${{ github.sha }})."
+            | gh api repos/FuzeOne/FuzeInfra/dispatches --input -
+          echo "Dispatched infra-request ($(echo "$REQUESTS" | jq -c 'length') node(s)) → FuzeOne/FuzeInfra (ref ${{ github.sha }})."

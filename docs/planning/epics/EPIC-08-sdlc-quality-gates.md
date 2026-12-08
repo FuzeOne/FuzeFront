@@ -2,7 +2,7 @@
 key: FF-EPIC-08
 title: SDLC quality gates — pagination gate, DS-conformance gate, UI-frame contract, bidirectional DS onboarding
 label: [fuzefront, governance, devops, design-system-first]
-github: https://github.com/izzywdev/FuzeFront/issues/108
+github: https://github.com/FuzeOne/FuzeFront/issues/108
 status: in-progress
 priority: Medium
 domain: Governance / CI
@@ -18,7 +18,7 @@ domain: Governance / CI
 | **Owner** | Orchestrator (`platform-governance` + `devops-engineer`; `frontend-engineer` for DS onboarding) |
 | **Target Release** | Deploy window (PR rebase pending) |
 | **Effort Estimate** | M |
-| **GitHub** | [#108](https://github.com/izzywdev/FuzeFront/issues/108) |
+| **GitHub** | [#108](https://github.com/FuzeOne/FuzeFront/issues/108) |
 
 ---
 
@@ -79,7 +79,7 @@ domain: Governance / CI
 - **Blocked By:** PR rebase (the existing PR for #108 needs a rebase before merge).
 
 ### 📎 References
-- GitHub issue: https://github.com/izzywdev/FuzeFront/issues/108
+- GitHub issue: https://github.com/FuzeOne/FuzeFront/issues/108
 - FuzeSDLC#14 (L0); `services/billing-service/openapi.yaml` (flagged endpoints)
 
 ---

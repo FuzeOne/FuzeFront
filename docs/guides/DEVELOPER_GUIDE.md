@@ -219,8 +219,8 @@ const client = new FuzeFrontClient({
 
 ### Package Documentation
 
-- **React SDK**: [SDK README](https://github.com/izzywdev/FuzeFront/blob/main/sdk/README.md)
-- **API Client**: [API Client README](https://github.com/izzywdev/FuzeFront/blob/main/api-client/README.md)
+- **React SDK**: [SDK README](https://github.com/FuzeOne/FuzeFront/blob/main/sdk/README.md)
+- **API Client**: [API Client README](https://github.com/FuzeOne/FuzeFront/blob/main/api-client/README.md)
 
 ## 🔐 Authentication Patterns
 
@@ -395,7 +395,7 @@ const client = new FuzeFrontClient({
 ## 🤝 Support
 
 - **Swagger API Docs**: http://localhost:3001/api-docs
-- **GitHub Issues**: https://github.com/izzywdev/FuzeFront/issues
+- **GitHub Issues**: https://github.com/FuzeOne/FuzeFront/issues
 - **Email**: team@fuzefront.dev
 
 ---

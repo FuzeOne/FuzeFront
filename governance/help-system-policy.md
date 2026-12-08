@@ -193,7 +193,7 @@ media:                            # OPTIONAL — omit if the article has no figu
 | API base | Same-origin; never hard-code an absolute API host | `CLAUDE.md` "What FuzeFront is" |
 | Design system | Extend `@fuzefront/design-system` ("fuse seam"); tokens only | `CLAUDE.md` "Design system" |
 | Naming (slug/menuLabel/serve-path) | Three independent questions; slug immutable; menuLabel drops "Fuze"; serve path independent | `CLAUDE.md` "slug, display name, and the federated serve path" |
-| Repo | `izzywdev/FuzeFront` | — |
+| Repo | `FuzeOne/FuzeFront` | — |
 
 ### 7.2 Rules
 1. **Cite, don't copy.** Link the canonical source; summarize only what the reader needs.

@@ -223,16 +223,16 @@ describe('GitHub workflow artifact evidence', () => {
       truncated: false,
       unverifiedLinks: [],
       links: [
-        { kind: 'video', name: 'fuzequality-post-prod-playwright-video', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/11' },
-        { kind: 'report', name: 'playwright-report', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/12' },
-        { kind: 'trace', name: 'browser-trace', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/13' },
-        { kind: 'screenshot', name: 'failure-screenshots', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/14' },
-        { kind: 'log', name: 'service-logs', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/15' },
-        { kind: 'other', name: 'raw-artifacts', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/16' },
+        { kind: 'video', name: 'fuzequality-post-prod-playwright-video', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/11' },
+        { kind: 'report', name: 'playwright-report', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/12' },
+        { kind: 'trace', name: 'browser-trace', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/13' },
+        { kind: 'screenshot', name: 'failure-screenshots', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/14' },
+        { kind: 'log', name: 'service-logs', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/15' },
+        { kind: 'other', name: 'raw-artifacts', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/16' },
       ],
     })
     expect(fetcher).toHaveBeenNthCalledWith(2,
-      'https://api.github.com/repos/izzywdev/FuzeFront/actions/runs/4242/artifacts?per_page=100',
+      'https://api.github.com/repos/FuzeOne/FuzeFront/actions/runs/4242/artifacts?per_page=100',
       expect.objectContaining({ headers: expect.objectContaining({ authorization: 'Bearer secret' }), signal: expect.any(AbortSignal) }),
     )
   })
@@ -256,11 +256,11 @@ describe('GitHub workflow artifact evidence', () => {
       truncated: false,
       links: [{
         kind: 'video', name: 'attempt-two-video',
-        url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/20',
+        url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/20',
       }],
       unverifiedLinks: [{
         kind: 'video', name: 'run-video-without-timestamp',
-        url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/40',
+        url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/40',
       }],
     })
     expect(fetcher).toHaveBeenNthCalledWith(2, expect.stringContaining('/attempts/2'), expect.any(Object))

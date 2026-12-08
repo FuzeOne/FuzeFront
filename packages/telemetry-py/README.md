@@ -98,9 +98,9 @@ Like `fuzefront-identity`, there is no PyPI registry for this private family
 package; the wheel is attached to a GitHub Release (tag `telemetry-py-vX.Y.Z`):
 
 ```bash
-pip install https://github.com/izzywdev/FuzeFront/releases/download/telemetry-py-v1.0.0/fuzefront_telemetry-1.0.0-py3-none-any.whl
+pip install https://github.com/FuzeOne/FuzeFront/releases/download/telemetry-py-v1.0.0/fuzefront_telemetry-1.0.0-py3-none-any.whl
 # or, from source:
-pip install "git+https://github.com/izzywdev/FuzeFront.git@telemetry-py-v1.0.0#subdirectory=packages/telemetry-py"
+pip install "git+https://github.com/FuzeOne/FuzeFront.git@telemetry-py-v1.0.0#subdirectory=packages/telemetry-py"
 ```
 
 Optional framework extras: `fuzefront-telemetry[fastapi]`, `fuzefront-telemetry[flask]`.

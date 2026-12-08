@@ -2,7 +2,7 @@
 key: FF-EPIC-01
 title: Billing / Payments UX overhaul (industry plan cards + invoices + payments/Stripe-portal)
 label: [fuzefront, billing, design-system-first, paginated]
-github: https://github.com/izzywdev/FuzeFront/issues/119
+github: https://github.com/FuzeOne/FuzeFront/issues/119
 status: ready
 priority: High
 domain: Billing
@@ -18,7 +18,7 @@ domain: Billing
 | **Owner** | Orchestrator (delegated to `billing-payments-engineer` + `frontend-engineer`) |
 | **Target Release** | Next deploy window |
 | **Effort Estimate** | L |
-| **GitHub** | [#119](https://github.com/izzywdev/FuzeFront/issues/119) |
+| **GitHub** | [#119](https://github.com/FuzeOne/FuzeFront/issues/119) |
 
 ---
 
@@ -75,7 +75,7 @@ domain: Billing
 - **Related:** Existing billing-service + `services/billing-service/openapi.yaml` (the `GET /subscriptions` pagination gap flagged in #108).
 
 ### 📎 References
-- GitHub issue: https://github.com/izzywdev/FuzeFront/issues/119
+- GitHub issue: https://github.com/FuzeOne/FuzeFront/issues/119
 - Existing billing proxy: `backend/src/routes/billing.ts`; billing page `frontend/src/pages/BillingPage.tsx`
 
 ---

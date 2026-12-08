@@ -43,7 +43,7 @@ function AppLayout() {
           IconTile/Container on /contact, /pricing, /careers) resolves
           --text-secondary/--text-tertiary/etc. against the light palette
           instead of silently inheriting the dark-theme default meant for the
-          chrome. Ported from #1176 (izzywdev/FuzeFront#1176), which fixes
+          chrome. Ported from #1176 (FuzeOne/FuzeFront#1176), which fixes
           this at the root; this port makes this PR green independently of
           which of the two merges first. */}
       <main className="flex-1" data-theme="light">

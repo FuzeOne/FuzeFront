@@ -33,7 +33,7 @@
   "homepage": "https://fuzefront.dev",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/izzywdev/FuzeFront.git",
+    "url": "git+https://github.com/FuzeOne/FuzeFront.git",
     "directory": "sdk"
   },
   "bugs": {

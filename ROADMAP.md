@@ -93,8 +93,8 @@ The metric that matters is organizational leverage: how much reliable product ou
 
 - Start with the [Adoption Quickstart](docs/ADOPTION_QUICKSTART.md).
 - Read the [Software Factory architecture](docs/SOFTWARE_FACTORY.md).
-- Join the [Architecture Review](https://github.com/izzywdev/FuzeFront/issues/1015).
-- Apply as a [Design Partner](https://github.com/izzywdev/FuzeFront/issues/1016).
-- Pick a newcomer-friendly issue from the [open issues](https://github.com/izzywdev/FuzeFront/issues).
+- Join the [Architecture Review](https://github.com/FuzeOne/FuzeFront/issues/1015).
+- Apply as a [Design Partner](https://github.com/FuzeOne/FuzeFront/issues/1016).
+- Pick a newcomer-friendly issue from the [open issues](https://github.com/FuzeOne/FuzeFront/issues).
 
 If you think this roadmap prioritizes the wrong proof points, open an issue and argue for a better one.

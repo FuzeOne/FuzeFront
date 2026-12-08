@@ -527,17 +527,17 @@ mcp:
     enabled: false
 
 # FuzeFront's own per-product A2A (agent-to-agent) pod. Runs the EXISTING shared
-# ghcr.io/izzywdev/fuzeagent-a2a image (izzywdev/FuzeAgent CI builds/publishes
+# ghcr.io/izzywdev/fuzeagent-a2a image (FuzeOne/FuzeAgent CI builds/publishes
 # it; this chart never builds it) configured, via the mounted values.json, to
 # serve exactly one tenant: this repo's `app-shell-platform` role. See
 # docs/a2a/README.md (the investigation that produced this exact shape) and
-# izzywdev/FuzeAgent's docs/a2a/per-product-pod.md (the canonical recipe — do
+# FuzeOne/FuzeAgent's docs/a2a/per-product-pod.md (the canonical recipe — do
 # not re-derive it). Deliberately NOT a second A2A server implementation and
 # NOT onboarded onto the shared a2a-shared/fuzeagent server: the owner decision
 # is one pod per product for blast-radius isolation.
 # `a2a:` is serialised VERBATIM into the ConfigMap the server reads
 # (A2A_VALUES_FILE) — see templates/a2a.yaml. It mirrors EXACTLY the frozen
-# contract interface (izzywdev/FuzeAgent's
+# contract interface (FuzeOne/FuzeAgent's
 # agent-templates/contracts/a2a/v1/schema/values-interface.schema.json),
 # additionalProperties:false at every level: no invented keys here. Pure
 # deployment mechanics (replicas, resources, scheduling, the git-clone
