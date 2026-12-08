@@ -19,7 +19,7 @@
 module "fuzefront_nodes" {
   # FuzeInfra owns the contabo-k3s-node module (provider + cloud-init k3s agent
   # join + node labeling). Pinned by ref; FuzeInfra publishes/updates it.
-  source = "git::https://github.com/izzywdev/FuzeInfra.git//modules/contabo-k3s-node?ref=main"
+  source = "git::https://github.com/FuzeOne/FuzeInfra.git//modules/contabo-k3s-node?ref=main"
 
   # The request is declared ONCE in node-requests.json (single source of truth):
   # .github/workflows/infra-dispatch.yml sends that exact JSON as the dispatch

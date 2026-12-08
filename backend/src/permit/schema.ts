@@ -232,7 +232,7 @@ export const permitSchema: PermitSchema = {
         read: action('Read'),
       },
     },
-    // Platform S2S identity foundation (izzywdev/FuzeFront#648). A generic
+    // Platform S2S identity foundation (FuzeOne/FuzeFront#648). A generic
     // resource TYPE for machine-to-machine call targets — instances are keyed
     // per S2S relationship (e.g. "fuzecall_control_plane", "fuzex_frames"),
     // never as new resource *types*, so onboarding a new S2S consumer never

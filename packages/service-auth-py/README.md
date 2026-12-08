@@ -28,10 +28,10 @@ private/proprietary family package, so a signed Release asset is the
 private-by-default artifact store the family already authenticates against:
 
 ```bash
-pip install https://github.com/izzywdev/FuzeFront/releases/download/service-auth-py-v1.0.0/fuzefront_service_auth-1.0.0-py3-none-any.whl
+pip install https://github.com/FuzeOne/FuzeFront/releases/download/service-auth-py-v1.0.0/fuzefront_service_auth-1.0.0-py3-none-any.whl
 
 # with framework middleware:
-pip install "fuzefront-service-auth[fastapi] @ https://github.com/izzywdev/FuzeFront/releases/download/service-auth-py-v1.0.0/fuzefront_service_auth-1.0.0-py3-none-any.whl"
+pip install "fuzefront-service-auth[fastapi] @ https://github.com/FuzeOne/FuzeFront/releases/download/service-auth-py-v1.0.0/fuzefront_service_auth-1.0.0-py3-none-any.whl"
 ```
 
 ## Caller side: acquire a token

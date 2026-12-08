@@ -25,7 +25,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: izzywdev/FuzeSDLC
+          repository: FuzeOne/FuzeSDLC
           path: .fuze-sdlc
           token: ${{ secrets.GH_TOKEN }}
           persist-credentials: false
@@ -95,7 +95,7 @@ jobs:
 
       - name: Run Codex
         id: codex
-        uses: openai/codex-action@86365089eb2b84e0a8fb0717b304f8bdcb13b20e # v1
+        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           prompt-file: /tmp/fuzequality-prompt.md

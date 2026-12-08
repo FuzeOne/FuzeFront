@@ -350,7 +350,7 @@ function buildTokens() {
     version: 1,
     meta: {
       source: 'github',
-      repo: 'izzywdev/FuzeFront',
+      repo: 'FuzeOne/FuzeFront',
       package: 'design-system',
       generatedBy: 'scripts/ds-artifact/build-artifact.mjs',
       paths: {
@@ -534,7 +534,7 @@ function buildReadme(componentsByGroup, tokenCount, responsiveSection) {
   const total = Object.values(componentsByGroup).reduce((a, n) => a + n.length, 0)
   return `# ${TITLE}
 
-The brand and UI design system for **FuzeFront** — a Module-Federation *host shell*: a dark-default dashboard that discovers, mounts and fuses remote micro-frontends ("apps") into one runtime experience. This system is the single source of truth for the colors, type, tokens and primitives used to build on-brand interfaces for that shell. It is generated from the \`design-system/\` package in \`izzywdev/FuzeFront\` by \`scripts/ds-artifact/build-artifact.mjs\` — do not hand-edit the generated mirror; change the source and re-run the producer.
+The brand and UI design system for **FuzeFront** — a Module-Federation *host shell*: a dark-default dashboard that discovers, mounts and fuses remote micro-frontends ("apps") into one runtime experience. This system is the single source of truth for the colors, type, tokens and primitives used to build on-brand interfaces for that shell. It is generated from the \`design-system/\` package in \`FuzeOne/FuzeFront\` by \`scripts/ds-artifact/build-artifact.mjs\` — do not hand-edit the generated mirror; change the source and re-run the producer.
 
 ## Brand concept — "runtime fabric / the fuse seam"
 
@@ -611,7 +611,7 @@ function buildIndex() {
     docs: { readme: 'project/README.md', sections: [] },
     lastChange: {
       by: 'scripts/ds-artifact',
-      via: 'GitHub · izzywdev/FuzeFront',
+      via: 'GitHub · FuzeOne/FuzeFront',
       note: 'Generated from the design-system/ package by build-artifact.mjs.',
     },
   }

@@ -1,6 +1,6 @@
 # AI Chat — plan vs. built gap analysis
 
-**Date:** 2026-07-26 · **Tracking:** [#120](https://github.com/izzywdev/FuzeFront/issues/120) (closed as completed), FF-EPIC-02
+**Date:** 2026-07-26 · **Tracking:** [#120](https://github.com/FuzeOne/FuzeFront/issues/120) (closed as completed), FF-EPIC-02
 
 **Verdict:** the application code is essentially built and tested; **nothing is deployed**. Chat fails
 at runtime because the service has no image, no pod, no LLM gateway, no vector store, and no schema.

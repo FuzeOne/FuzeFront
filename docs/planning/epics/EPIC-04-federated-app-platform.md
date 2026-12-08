@@ -2,7 +2,7 @@
 key: FF-EPIC-04
 title: Federated App Platform implementation (registry API + menu substitution + built-in Clock + register→activate e2e + standalone)
 label: [fuzefront, platform, design-system-first, contract-first, paginated, permit-gated]
-github: https://github.com/izzywdev/FuzeFront/issues/122
+github: https://github.com/FuzeOne/FuzeFront/issues/122
 status: ready
 priority: Critical
 domain: Platform
@@ -18,7 +18,7 @@ domain: Platform
 | **Owner** | Orchestrator (fan-out vs merged contract #107: backend/frontend/devops/frontend-test) |
 | **Target Release** | Next deploy window |
 | **Effort Estimate** | XL |
-| **GitHub** | [#122](https://github.com/izzywdev/FuzeFront/issues/122) |
+| **GitHub** | [#122](https://github.com/FuzeOne/FuzeFront/issues/122) |
 
 ---
 
@@ -81,7 +81,7 @@ domain: Platform
 - **Related:** FF-EPIC-05 (manifest `auth` section is the integration seam for per-product authn/authz).
 
 ### 📎 References
-- GitHub issue: https://github.com/izzywdev/FuzeFront/issues/122
+- GitHub issue: https://github.com/FuzeOne/FuzeFront/issues/122
 - Merged contract PR #107; approved frames `design/frames/federated-apps/`; `@fuzefront/app-registry-client`
 
 ---
