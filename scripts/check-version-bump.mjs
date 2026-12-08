@@ -57,18 +57,24 @@ const IGNORED = [
 // Frozen history and third-party trees — never a live contract.
 const SPEC_EXCLUDED = /(^|\/)(node_modules|docs|sdd|\.github)\//
 const SPEC_FILE = /(^|\/)[^/]*(openapi|swagger)[^/]*\.(ya?ml|json)$/i
-// Commit-pinned vendored copies of ANOTHER repo's contract. Their info.version
-// belongs to upstream and must stay byte-identical to the pin (enforced by
-// custom-hostname-client-tests.yml), so a bump here would break that check.
-// They change only by bumping the pin; upstream owns the version.
-const VENDORED_SPECS = new Set(['services/custom-hostname-api/openapi.yaml'])
+// Commit-pinned vendored copies of another repo's contract. Their info.version
+// is owned upstream and the copy must stay byte-identical to the pin (CI diffs
+// it), so bumping it here would break the pin. The upstream repo's own
+// gate-version covers the bump.
+const VENDORED_SPECS = new Set([
+  'services/custom-hostname-api/openapi.yaml', // FuzeInfra, pinned in custom-hostname-client-tests.yml
+])
 
 export function isIgnored(file) {
   return IGNORED.some(re => re.test(file))
 }
 
 export function isSpec(file) {
-  return SPEC_FILE.test(file) && !SPEC_EXCLUDED.test(file) && !VENDORED_SPECS.has(file)
+  return (
+    SPEC_FILE.test(file) &&
+    !SPEC_EXCLUDED.test(file) &&
+    !VENDORED_SPECS.has(file)
+  )
 }
 
 /** [major, minor, patch, prerelease|null], or null when not SemVer. */

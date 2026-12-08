@@ -77,7 +77,7 @@ test('isSpec: live OpenAPI/Swagger files only', () => {
   assert.equal(isSpec('sdd/x/openapi.yaml'), false)
   assert.equal(isSpec('.github/workflows/gate-openapi-conformance.yml'), false)
   assert.equal(isSpec('services/x/src/openapi.ts'), false)
-  // upstream-pinned vendored contract: versioned by its pin, not here
+  // Vendored, commit-pinned upstream contract: its version is owned upstream.
   assert.equal(isSpec('services/custom-hostname-api/openapi.yaml'), false)
 })
 
