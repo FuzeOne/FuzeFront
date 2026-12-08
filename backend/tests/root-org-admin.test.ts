@@ -254,7 +254,7 @@ describe('configured root admins (PLATFORM_ROOT_ADMIN_EMAILS)', () => {
     const email = await emailOf(id)
 
     // Match is case-insensitive on the stored email.
-    const ids = await promoteConfiguredRootAdmins(db, [email.toLowerCase()])
+    const ids = await promoteConfiguredRootAdmins(db, [email.toLowerCase()], email.toLowerCase())
 
     expect(ids).toEqual([id])
     expect(await userRoles(id)).toEqual(['user', 'admin'])
@@ -463,5 +463,26 @@ describe('root owner is part of the deployment bootstrap (ROOT_OWNER_EMAIL)', ()
     const root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
     expect(root.owner_id).toBe(id)
     expect(root.owner_id).not.toBe(early)
+  })
+
+  it('a configured admin who signs in FIRST does not take root ownership; the owner adopts it later', async () => {
+    const admin = await createUser(['user'])
+    const owner = await createUser(['user'])
+    const adminEmail = await emailOf(admin)
+    const ownerEmail = await emailOf(owner)
+    process.env.ROOT_OWNER_EMAIL = ownerEmail
+    process.env.PLATFORM_ROOT_ADMIN_EMAILS = adminEmail
+    await db('organizations').where({ id: ROOT_ORG_ID }).update({ owner_id: PLATFORM_REGISTRAR_ID })
+    const deps = { db, assignOrgAdmin: recorder().assignOrgAdmin, ensureOrgInstance: async () => true }
+
+    // Owner's row not present yet: simulate by listing only the admin as existing
+    await promoteConfiguredRootAdmins(db, [adminEmail], ownerEmail)
+    let root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
+    expect(root.owner_id).toBe(PLATFORM_REGISTRAR_ID) // admin promoted, NOT owner
+    expect(await userRoles(admin)).toContain('admin')
+
+    await ensureConfiguredRootAdmins(deps)
+    root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
+    expect(root.owner_id).toBe(owner)
   })
 })

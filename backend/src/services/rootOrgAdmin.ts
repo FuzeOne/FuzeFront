@@ -126,7 +126,8 @@ function rolesOf(user: { roles: unknown }): string[] {
  */
 export async function promoteConfiguredRootAdmins(
   db: Knex,
-  emails: string[] = parseRootAdminEmails()
+  emails: string[] = parseRootAdminEmails(),
+  ownerEmail: string = resolveRootOwnerEmail()
 ): Promise<string[]> {
   if (emails.length === 0) return []
   const rootOrg = await db('organizations').where({ id: ROOT_ORG_ID }).first()
@@ -166,7 +167,12 @@ export async function promoteConfiguredRootAdmins(
     )
   }
 
-  if (users.length > 0) await adoptRootOrganizationOwner(db, users[0].id)
+  // Admin promotion above is additive for every configured admin, but ONLY the
+  // configured platform owner (ROOT_OWNER_EMAIL) may adopt a registrar/placeholder
+  // owned root. Otherwise an admin who signs in first would take ownership
+  // permanently (a human owner is never displaced afterwards).
+  const owner = users.find((u: any) => String(u.email).toLowerCase() === ownerEmail)
+  if (owner) await adoptRootOrganizationOwner(db, owner.id)
   return users.map((u: any) => u.id)
 }
 
