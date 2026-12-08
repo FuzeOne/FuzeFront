@@ -29,6 +29,15 @@ Two corollaries:
 - **"Tenant" is ambiguous in this codebase** — it means *Permit tenant* (one per org), *identity tenant*
   (one per Authentik directory) and colloquially *portal*. In this doc *tenant* alone means the portal;
   the other two are always qualified.
+- **A portal reference is typed `prt_…`, over the organization's UUID.** The portal and its org share
+  one storage UUID, but the identifier registry gives them distinct wire prefixes (`portal: 'prt'`,
+  `organization: 'org'`, `packages/identity/src/registry.ts:16-19`), and L1 validation runs the L0 prefix
+  check first (`assertRefExists` → `assertRef`, `packages/identity/src/ref-index.ts:116-125`). So
+  `assertRefExists('portal', 'org_…')` throws `PREFIX_MISMATCH`. Until the owner decides otherwise
+  (§12 decision 1), a field that references *the portal* carries `prt_<uuid>`, and a field that references
+  *the organization* carries `org_<uuid>` — the same UUID, different declared types. `ref_index` keys
+  both on the storage UUID (`ref-index.ts:158-176`), so a `portal.created` keyed by the org UUID answers
+  `assertRefExists('portal', 'prt_<uuid>')`.
 - **Sub-orgs of a portal are not portals.** A portal's customer orgs are ordinary orgs whose nearest
   portal-root ancestor is the portal. "Which portal does this org/user belong to" is an ancestry walk,
   not a column (EPIC-17 S7 retargets `users.home_portal_id` the same way).
@@ -126,7 +135,8 @@ portal-level link (portal → identity tenant) is not in #434's scope and is sli
   mode `inherit` shows the root catalog; `custom` shows only the portal's entitlements.
 - The catalog is filtered by the session's portal claim (`resolvePortalCatalogContext`). Visibility is
   not authorization: install/launch stays a Permit decision.
-- `portal_apps.portal_id` must become a **typed reference** to the portal (an `org_` id), declared in
+- `portal_apps.portal_id` must become a **typed reference** to the portal (a `prt_` id over the portal
+  org's UUID, §1), declared in
   applications-service's `data-contract.json` with L1 (`ref_index`) existence checking — not a foreign
   key into another service's table (`backend/applications/src/migrations/007_create_portal_apps_table.ts:40-45`
   FKs `portals.id`, and `backend/applications/src/index.ts:253` blocks boot until the monolith has
@@ -217,12 +227,15 @@ Consequences, each observable today:
 
 | Flag | Type | Gates | State |
 |---|---|---|---|
-| `fuzefront.platform.multi-tenant-portals` | release | master switch: portal resolution, boot endpoint, session binding, portal CRUD (both services) | registered, OFF |
-| `fuzefront.platform.portal-domains` | release | custom-domain attach / status / detach | registered, OFF |
-| `fuzefront.platform.portals-directory` | release | `/portals` directory + its response fields | registered, OFF |
-| `fuzefront.apps.portal-catalog` | release | per-portal catalog filter + catalog admin | registered, OFF |
-| `fuzefront.identity.portal-scoped-users` | release | portal-scoped user listing / invitations | registered, OFF |
-| **`fuzefront.portal.lifecycle-events`** | release | slice 1: org-tree portal lifecycle events through the outbox | **new**, OFF |
+| `fuzefront.platform.multi-tenant-portals` | release | master switch: portal resolution, boot endpoint, session binding, and the **security-service** portal CRUD (`backend/security/src/routes/portals.ts:73-84`, 404 when OFF). It does **not** gate the legacy host-backend writer: `/api/v1/admin/portals` is mounted unconditionally (`backend/src/index.ts:378`) and its create/patch/suspend/resume handlers (`backend/src/routes/adminPortals.ts:323-433`) check only authentication + authorization, so portals can be created through it with the master switch OFF. Retired with that writer in slice 3. | default OFF; enabled 100% in prod (`.github/workflows/prod-unleash-ops.yml:193`, owner decision 2026-09-20) |
+| `fuzefront.platform.portal-domains` | release | custom-domain attach / status / detach | default OFF |
+| `fuzefront.platform.portals-directory` | release | `/portals` directory + its response fields (not the legacy writes) | default OFF; enabled in prod |
+| `fuzefront.apps.portal-catalog` | release | per-portal catalog filter + catalog admin | default OFF; enabled in prod |
+| `fuzefront.identity.portal-scoped-users` | release | portal-scoped user listing / invitations | default OFF; enabled in prod |
+| **`fuzefront.portal.lifecycle-events`** | release | slice 1: org-tree portal lifecycle events through the outbox | **new**, default OFF |
+
+"Enabled in prod" is what `prod-unleash-ops.yml` applies (`apply_portals_directory`, `apply_portal_console`,
+`all-flags`); the live Unleash state is the source of truth and should be re-read before relying on it.
 
 All registered in `packages/feature-flags/flag-registry.yaml`. Every new slice below adds its own
 `fuzefront.portal.<capability>` release flag, default OFF, removed once the slice is GA, and tests both
@@ -257,11 +270,11 @@ the target or a family standard.
 |---|---|---|---|
 | Portal entity (EPIC-09-S1, EPIC-17-S7) | org-tree model: `organization_portal_attributes` (`backend/security/src/migrations/016_create_organization_portal_attributes.ts:1-36`); legacy `portals`/`portal_domains` (`backend/src/migrations/012_create_portals_table.ts:61-149`) | retirement of `portals` (016's own header defers it, `:14-21`) | **two tenancy models coexist** and are written independently (§6) |
 | Provisioning (EPIC-09-S2) | resumable, advisory-locked pipeline (`backend/src/services/portalProvisioning.ts:80-92`, steps incl. Authentik redirect + brand); org-tree create reusing `reconcileOrganizationProvisioning` (`backend/security/src/routes/portals.ts:380-395`) | org-tree path has no domain, Authentik brand or owner-invite steps | legacy pipeline publishes `portal.created` by direct producer call and writes an advisory outbox row already `sent` (`portalProvisioning.ts:574-600`) — a dual write the outbox exists to prevent |
-| Portal CRUD (EPIC-09-S3) | `/api/v1/admin/portals` (`backend/src/routes/adminPortals.ts:247-413`); `/api/v1/security/portals*` (`backend/security/src/routes/portals.ts:188-507`) | — | two APIs, two consoles; security routes return and accept **bare UUIDs** (`portals.ts:106`, `:425`) while the contract declares typed `org_…` ids (`packages/security/openapi.yaml` `PortalOrgId`, `:3015-3024`) |
+| Portal CRUD (EPIC-09-S3) | `/api/v1/admin/portals` (`backend/src/routes/adminPortals.ts:247-413`); `/api/v1/security/portals*` (`backend/security/src/routes/portals.ts:188-507`) | — | two APIs, two consoles; only the security-service CRUD is behind the master switch — the legacy writer is mounted unconditionally (`backend/src/index.ts:378`) and stays live with the switch OFF; security routes return and accept **bare UUIDs** (`portals.ts:106`, `:425`) while the contract declares typed `org_…` ids (`packages/security/openapi.yaml` `PortalOrgId`, `:3015-3024`) |
 | Lifecycle events | `identity.org.created` on org-tree create (`portals.ts:356-368`) | `portal.created` on org-tree create; any event on suspend/resume (`portals.ts:462-471`, `:495-503`) — **slice 1** | legacy direct publish (above) |
 | Context resolution (EPIC-10-S1) | `resolvePortalContext` with TTL cache, suspension fail-closed, degraded-mode semantics (`backend/src/middleware/portalContext.ts:182-366`) | resolution of org-tree portals | unknown host falls back to root on **any** host (`:275-277`); `findPortalByDomain` ignores `verification_status` (`backend/src/repositories/portalRepository.ts:349-359`) |
 | Boot endpoint (EPIC-10-S2) | `GET /api/v1/portal/context`, public narrow projection, 503 on degraded (`backend/src/routes/portal.ts:71-89`) | — | — |
-| Session binding (EPIC-10-S3) | host backend mints/verifies a `portal_id` claim (`backend/src/middleware/auth.ts:154-200`, `backend/src/routes/auth.ts:486`) | the **live** issuer minting it: `/api/auth` routes to security-service (`deploy/helm/fuzefront/templates/ingress.yaml:30-36`), whose tokens carry only `{ userId, sessionId, tid }` (`backend/security/src/routes/auth.ts:189`, `:751`) | consequently `GET /api/v1/portal/current` returns 403 for every live session once the flag is ON (`backend/src/routes/portal.ts:111-117`) and the catalog's tenant scoping never engages (`backend/applications/src/app-registry/portalContext.ts:115-133`) |
+| Session binding (EPIC-10-S3) | host backend mints/verifies a `portal_id` claim (`backend/src/middleware/auth.ts:154-200`, `backend/src/routes/auth.ts:486`) | the **live** issuer minting it: `/api/auth` routes to security-service (`deploy/helm/fuzefront/templates/ingress.yaml:30-36`), whose tokens carry only `{ userId, sessionId, tid }` (`backend/security/src/routes/auth.ts:189`, `:751`) | consequently, with the flag ON, every live (claimless) session is treated by the host backend as a legacy token (`backend/src/middleware/auth.ts:217-253`): on a host that resolves to the **root** portal it is bound to the root portal and `GET /api/v1/portal/current` answers with root; on a host that resolves to a **tenant** portal it is rejected with 401 before any handler runs (`auth.ts:231-238`). So no live session can ever be bound to a tenant portal — tenant hosts are unusable for authenticated host-backend routes — and the catalog's tenant scoping never engages (`backend/applications/src/app-registry/portalContext.ts:115-133`) |
 | Tenant-scoped identity (EPIC-11) | `users.home_portal_id` (`backend/src/migrations/019_users_home_portal_id.ts`); portal-scoped invitations (`020`); Authentik per-portal brand + redirect URIs; security-service identity-tenant registry + tenant-scoped sessions (#441, #496, #835) | portal → identity-tenant link; Mendys tenant enablement (ops, §3) | `home_portal_id` FKs the legacy `portals.id` (EPIC-17 retargets it to org ancestry); cross-portal login rejection lives in the host backend's `/api/auth`, which production does not route to; `identity_mode` and `SECURITY_TENANTS` are unlinked |
 | Catalog (EPIC-12) | `portal_apps` + catalog service + admin API + list filter (`backend/applications/src/routes/portal-catalog.ts:101-215`) | typed-reference declaration in a `data-contract.json` | **cross-service FK** into the monolith's `portals` (`007_create_portal_apps_table.ts:40-45`) and a boot-time wait on that table (`backend/applications/src/index.ts:253`) |
 | Branding (EPIC-13) | `@fuzefront/portal-branding-ui` (provider, theme scope, login card, shell), shell wiring behind the master flag (`frontend/src/App.tsx:66`, `:403-415`); approved frames | branding for org-tree portals (boot reads legacy `portals.branding`) | — |
@@ -280,7 +293,10 @@ states, and is independently valuable. UI slices need approved frames first.
 1. **Org-tree portal lifecycle events** *(backend, security-service)* — flag
    `fuzefront.portal.lifecycle-events`. In the same transaction as the state change, through the outbox:
    `portal.created` on create (beside the existing `identity.org.created`), `identity.org.updated` on
-   suspend and resume. No new topic, no schema change, no migration.
+   suspend and resume. No new topic, no schema change, no migration. `portal.created` carries the
+   portal org's storage UUID (as every lifecycle schema does), so `ref_index` answers
+   `assertRefExists('portal', 'prt_<uuid>')` for org-tree portals under the current portal wire type (§1);
+   it does not pre-empt §12 decision 1.
    *Why first:* it is the smallest change that makes the contract-of-record writer event-complete, and it
    is valuable end-to-end on day one because both events already have live consumers — `ref_index` projects
    `portal.created`, and selection-list-service's org projection and platform guard consume
@@ -305,15 +321,22 @@ states, and is independently valuable. UI slices need approved frames first.
 7. **Typed catalog references** *(backend)* — drop the `portal_apps` FK, declare the reference in
    applications-service's `data-contract.json` with L1 checking, remove the boot-time table wait.
 8. **Wire-id conformance on `/api/v1/security/portals*`** *(backend + client)* — emit and accept `org_…`
-   per the frozen contract, with a dual-accept window for the console client.
+   for the `orgId`/`portalOrgId` fields the frozen contract declares as organization ids, with a dual-accept
+   window for the console client. Any field that names the *portal* as the referent uses `prt_…` (§1), so
+   `ref_index`/`assertRefExists('portal', …)` keeps working; if the owner instead picks `org_` as the single
+   portal wire type (§12 decision 1), this slice must also change every `assertRef('portal', …)` /
+   `assertRefExists('portal', …)` call site to `'organization'` and stop projecting `portal.created` under
+   entity type `portal` — an explicit identifier migration, not a rename.
 
 ---
 
 ## 12. Open decisions for the owner
 
-1. **Portal wire type.** A portal is an org, so this doc uses `org_…` for portal references, and
-   `portal.created.portalId` equals the organization id. The legacy model minted a separate `prt_` id. Keep
-   one identity (`org_`) and retire `prt_`, or keep `prt_` as a distinct wire type over the same UUID?
+1. **Portal wire type.** A portal is an org, and `portal.created.portalId` equals the organization's UUID.
+   This doc keeps `prt_` as the portal's wire type over that same UUID, because the identifier registry and
+   `assertRefExists` validate the prefix before existence (§1). The alternative — one wire type (`org_`),
+   retiring `prt_` — is cleaner but is a migration of every `'portal'` ref check and of `ref_index`'s
+   entity type (slice 8). Which?
 2. **Single writer.** This doc assigns portals to security-service and makes the host backend a projection.
    Confirm, since slice 3 deletes the host backend's write path and one of the two consoles.
 3. **Unknown-host policy for the shell.** Root fallback only on platform hosts, fail closed elsewhere (this
