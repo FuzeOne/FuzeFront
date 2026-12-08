@@ -255,6 +255,17 @@ jobs:
           cd backend/security
           npx jest tests/org-session-token.test.ts tests/org-session-token.kind-boundary.test.ts tests/session-tenant.test.ts
 
+      # Org-tree portal CRUD (FF-EPIC-17-S7) + its lifecycle events through the
+      # outbox (fuzefront.portal.lifecycle-events, both flag states). DB is an
+      # in-memory fake; Permit and the flag client are mocked. Neither suite
+      # ran anywhere in CI before this step (gate-test is report-only).
+      - name: security — portal routes + lifecycle events (DB mocked, no Postgres)
+        env:
+          PERMIT_API_KEY: ci-no-real-permit-calls
+        run: |
+          cd backend/security
+          npx jest tests/portals.routes.test.ts tests/portal-lifecycle-events-flag.test.ts
+
       - name: security — OIDC unit tests (openid-client mocked, no Authentik required)
         run: |
           cd backend/security
