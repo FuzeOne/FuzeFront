@@ -68,6 +68,7 @@ export function summarise(alerts) {
 }
 
 function table(title, rows, cap = 0) {
+  cap = 0
   const shown = cap ? rows.slice(0, cap) : rows
   const lines = [`### ${title}`, '', '| key | alerts |', '| --- | --- |']
   for (const [k, v] of shown) lines.push(`| \`${k}\` | ${v} |`)
@@ -108,4 +109,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(2)
   }
   console.log(render(summarise(alerts)))
+  // TEMP detail dump (throwaway branch, not for merge).
+  for (const a of alerts) {
+    const loc = a.most_recent_instance?.location ?? {}
+    const tool = a.tool?.name ?? ''
+    let msg = ''
+    if (tool.startsWith('Trivy')) msg = String(a.most_recent_instance?.message?.text ?? '').replace(/\s+/g, ' ').slice(0, 160)
+    console.log(['ALERT', a.number, tool, a.rule?.id, a.rule?.security_severity_level ?? a.rule?.severity, `${loc.path}:${loc.start_line}`, msg].join('\t'))
+  }
 }
