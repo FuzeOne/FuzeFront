@@ -74,7 +74,7 @@ Rules:
    falls through to root (`backend/src/middleware/portalContext.ts:123-142` already gets this right).
 5. **One resolution, carried forward.** The host is resolved once, at the edge of the session issuer
    (security-service, which already resolves Host → identity tenant per request), and the result is
-   carried in the session as a typed claim. Downstream services read the claim; they do not re-resolve
+   carried in the session as the existing `portalId` claim (§3). Downstream services read the claim; they do not re-resolve
    the host. The only pre-auth consumer is the shell boot (`GET /api/v1/portal/context`), which the host
    BFF answers from its own read model (§6).
 
@@ -111,8 +111,12 @@ stamps both on the session.
   `securityService.tenants` is still `[]` (`deploy/helm/fuzefront/values-prod.yaml:184-227`, commented out).
 - **Sessions are portal-scoped and tenant-scoped.** security-service mints `tid` (identity tenant) on
   every session today (`backend/security/src/routes/auth.ts:189`, `:751`) and rejects a session on the
-  wrong tenant (`assertTenantMatches`, `auth.ts:353`). The target adds the portal: a `pid` claim
-  (the portal's typed id) minted from the request's resolved portal, checked the same way. Switching
+  wrong tenant (`assertTenantMatches`, `auth.ts:353`). The target adds the portal binding by minting the claim the
+  existing readers already consume — `portalId` — from the request's resolved portal, checked the same
+  way. Not a new claim name: the host backend (`backend/src/middleware/auth.ts:191-216`, compared against
+  `req.portal.id`) and applications-service (`backend/applications/src/app-registry/portalContext.ts:60-64`)
+  read only `decoded.portalId`, so a differently-named claim would be invisible to both and every session
+  would keep taking the claimless path. Switching
   portal is a new session, never a header.
 - **Authentik is an implementation detail.** No Authentik hostname or path reaches the browser on a
   hard tenant's hosts; the server-side flow executor drives login (#434 scope item 5).
@@ -181,7 +185,7 @@ in the same transaction as the state change, never a direct producer call:
 |---|---|---|
 | portal created | `identity.org.created` **and** `portal.created` | the org is an org; `portal.created` is what makes it a *portal* to consumers. `portalId` is the organization id. |
 | portal suspended / resumed | `identity.org.updated` (post-update snapshot, `isActive` flipped) | a suspension *is* an org deactivation; consumers that already project `identity.org.updated` (selection-list-service, `services/selection-list-service/src/events/consumer.ts:39`) react with no new code. A dedicated `portal.status.changed` (envelope v2) follows when a consumer needs the portal-level status vocabulary. |
-| branding / domains / catalog mode changed | `portal.updated` (envelope v2, new) | later slice; needs the Python mirror in `packages/events-py` (gate-event-envelope parity). |
+| portal attributes set (on create) or changed (branding / domains / catalog mode / billing mode / identity tenant) | `portal.updated` (envelope v2, new): a **full attribute snapshot**, emitted in the create transaction as well as on every change | slice 2. `portal.created` (`shared/src/kafka/schemas/portal.created.ts:12-18`) carries only `portalId`, `slug`, `organizationId`, `ownerEmail`, `status` — no branding or domains — so without a snapshot on create, a projection could never initialise the boot payload of a portal whose attributes are never edited. Needs the Python mirror in `packages/events-py` (gate-event-envelope parity). |
 
 Payload ids follow the convention every `identity.*` schema already uses: bare storage-form UUIDs
 (`shared/src/kafka/schemas/identity.org.created.ts:13-21`), keyed by `ref_index` in storage form
@@ -302,20 +306,35 @@ states, and is independently valuable. UI slices need approved frames first.
    `portal.created`, and selection-list-service's org projection and platform guard consume
    `identity.org.updated.isActive`. Every later slice (the host backend's projection, retiring the legacy
    writer) consumes these events, so they come first.
-2. **Host-backend resolution read model from events** *(backend)* — the host backend consumes
-   `portal.created` / `identity.org.updated` (it already runs a consumer for `ref_index`) and maintains its
-   resolution read model, so an org-tree portal resolves at its platform subdomain and its suspension
-   blocks it. Adds the verified-only and platform-host-only-fallback rules (§2).
+2. **Host-backend resolution read model from events** *(backend, two services)* — (a) security-service adds
+   `portal.updated` (envelope v2, Python mirror) carrying the full attribute snapshot (branding, domains,
+   catalog mode, billing mode, status), emitted in the create transaction and on every attribute change —
+   `portal.created` alone cannot initialise the boot payload, it has no branding or domains. (b) The host
+   backend consumes `portal.created` / `portal.updated` / `identity.org.updated` (it already runs a consumer
+   for `ref_index`), upserting by snapshot with a version guard, so an org-tree portal resolves at its
+   platform subdomain with its own branding and its suspension blocks it. (c) Bootstrap for portals that
+   existed before (a): a one-shot owner-mediated backfill — security-service re-emits a `portal.updated`
+   snapshot for every existing portal through the outbox (an internal, Permit-gated admin operation), so the
+   projection is never seeded by reading another service's tables. Adds the verified-only and
+   platform-host-only-fallback rules (§2).
 3. **Retire the legacy write path** *(backend + UI)* — `/api/v1/admin/portals` writes move behind the
    security contract; `provisionPortal`'s domain / Authentik brand / redirect / owner-invite steps become
    saga steps triggered by `portal.created`; the direct `portal.created` publish goes. Consoles converge
    (needs frames for the merged console).
 4. **Security-owned domain bindings** *(backend)* — a security-service domains table (many per portal,
-   verification + TLS status), `portal.updated` on envelope v2 with the Python mirror, custom-domain status
-   persisted (EPIC-16).
+   verification + TLS status), carried in the `portal.updated` snapshot introduced in slice 2, custom-domain
+   status persisted (EPIC-16).
 5. **Portal-scoped sessions at the live issuer** *(backend)* — security-service resolves Host → portal next
-   to Host → identity tenant, mints `pid`, rejects a session on the wrong portal; applications-service drops
-   its "no claim ⇒ root" fallback once every session carries `pid`.
+   to Host → identity tenant and mints the **existing** `portalId` claim — the one claim both downstream
+   readers consume (`backend/src/middleware/auth.ts:191-238`,
+   `backend/applications/src/app-registry/portalContext.ts:60-64`) — then rejects a session on the wrong
+   portal. The claim value must equal what those readers compare it with: the host backend compares it to
+   `req.portal.id` (its read model's stored id) and applications-service to its root-portal id, both
+   storage form. So either mint the storage-form UUID, or mint the typed `prt_…` form and, in the same
+   slice, normalise it with `toUuid` in both readers (plus the legacy `prt_fuzefront` root id, §12
+   decision 7) — never one without the other, or every session fails the comparison and gets a 401.
+   applications-service drops its "no claim ⇒ root" fallback only once every live session carries the
+   claim.
 6. **Portal → identity-tenant link** *(backend + ops)* — `identityTenantId` as a portal attribute,
    validated against `securityService.tenants` at boot; Mendys enablement is the values change in §3.
 7. **Typed catalog references** *(backend)* — drop the `portal_apps` FK, declare the reference in
