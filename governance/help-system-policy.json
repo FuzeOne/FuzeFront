@@ -65,7 +65,7 @@
       { "term": "localhost:3001", "reason": "Localhost is not a user-facing API host. FuzeFront uses a same-origin API base (CLAUDE.md). Show '/api/...', never an absolute localhost URL, in published help." },
       { "term": "admin@frontfuse.dev", "reason": "Fake seed credential presented as a real login. Auth is Authentik SSO, not an email/password seed." },
       { "term": "admin123", "reason": "Fake seed password. Never put credentials, real or fake, in published help." },
-      { "term": "your-org/frontfuse", "reason": "Placeholder GitHub path. The repo is izzywdev/FuzeFront." },
+      { "term": "your-org/frontfuse", "reason": "Placeholder GitHub path. The repo is FuzeOne/FuzeFront." },
       { "term": "discord.gg/frontfuse", "reason": "Dead invite. Link only to channels that exist (see support.md)." },
       { "term": "docs.frontfuse.dev", "reason": "Dead docs domain. Canonical docs are in-app help + developers.fuzefront.com." }
     ]

@@ -1,8 +1,8 @@
 # FuzeFront
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Good First Issues](https://img.shields.io/github/issues-search/izzywdev/FuzeFront?query=label%3A%22good%20first%20issue%22%20is%3Aopen&label=good%20first%20issues)](https://github.com/izzywdev/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22)
-[![Help Wanted](https://img.shields.io/github/issues-search/izzywdev/FuzeFront?query=label%3A%22help%20wanted%22%20is%3Aopen&label=help%20wanted)](https://github.com/izzywdev/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22help%20wanted%22)
+[![Good First Issues](https://img.shields.io/github/issues-search/FuzeOne/FuzeFront?query=label%3A%22good%20first%20issue%22%20is%3Aopen&label=good%20first%20issues)](https://github.com/FuzeOne/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22)
+[![Help Wanted](https://img.shields.io/github/issues-search/FuzeOne/FuzeFront?query=label%3A%22help%20wanted%22%20is%3Aopen&label=help%20wanted)](https://github.com/FuzeOne/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22help%20wanted%22)
 [![Public Roadmap](https://img.shields.io/badge/roadmap-public-blue)](ROADMAP.md)
 [![Community](https://img.shields.io/badge/community-join-brightgreen)](COMMUNITY.md)
 
@@ -30,12 +30,12 @@ Whether you are an enterprise securing internal software development, a software
 
 FuzeFront is open to developers, platform engineers, architects, engineering leaders, software houses, and founders testing the Software Factory model against real workloads.
 
-**Public launch:** [Read the launch note](docs/PUBLIC_LAUNCH.md) · [Public roadmap](ROADMAP.md) · [Good first issues](https://github.com/izzywdev/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22) · [Help wanted](https://github.com/izzywdev/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22help%20wanted%22)
+**Public launch:** [Read the launch note](docs/PUBLIC_LAUNCH.md) · [Public roadmap](ROADMAP.md) · [Good first issues](https://github.com/FuzeOne/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22) · [Help wanted](https://github.com/FuzeOne/FuzeFront/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22help%20wanted%22)
 
 | You are... | Best next step |
 |---|---|
-| **An enterprise architect / CTO** | Review the [Architecture & Governance Guardrails](docs/SOFTWARE_FACTORY.md) and join the [Architecture Review](https://github.com/izzywdev/FuzeFront/issues/1015). |
-| **A software house / agency** | Become a [Design Partner](https://github.com/izzywdev/FuzeFront/issues/1016) to test agentic client delivery against production workloads. |
+| **An enterprise architect / CTO** | Review the [Architecture & Governance Guardrails](docs/SOFTWARE_FACTORY.md) and join the [Architecture Review](https://github.com/FuzeOne/FuzeFront/issues/1015). |
+| **A software house / agency** | Become a [Design Partner](https://github.com/FuzeOne/FuzeFront/issues/1016) to test agentic client delivery against production workloads. |
 | **A solo developer / founder** | Run the [Adoption Quickstart](docs/ADOPTION_QUICKSTART.md) and spin up a federated application in minutes. |
 | **A platform / DevOps engineer** | Test the Kubernetes path (kind/k3s/cloud), work through the [Production Readiness Checklist](docs/PRODUCTION_READINESS_CHECKLIST.md), and challenge our runtime and infrastructure assumptions. |
 | **A contributor** | Read [COMMUNITY.md](COMMUNITY.md), pick a focused issue, and submit a PR. |

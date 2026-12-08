@@ -383,7 +383,7 @@ def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "izzywdev/FuzeFront"))
+    ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "FuzeOne/FuzeFront"))
     ap.add_argument("--branch", default="master", help="base branch whose ruleset defines 'required'")
     ap.add_argument("--dry-run", action="store_true", help="evaluate and report, never merge")
     ap.add_argument(

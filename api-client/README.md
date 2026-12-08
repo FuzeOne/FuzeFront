@@ -334,5 +334,5 @@ MIT License - see the [LICENSE](LICENSE) file for details.
 ## 📞 Support
 
 - **Documentation**: Visit the Swagger UI at `/api-docs`
-- **Issues**: https://github.com/izzywdev/FuzeFront/issues
+- **Issues**: https://github.com/FuzeOne/FuzeFront/issues
 - **Email**: team@fuzefront.dev
