@@ -119,6 +119,8 @@ spec:
             # Human root administrators (backend/src/services/rootOrgAdmin.ts).
             # Each email must have a blueprint-pre-created Authentik account —
             # see the TRUST ANCHOR note there.
+            - name: ROOT_OWNER_EMAIL
+              value: {{ required "rootOwner.email must be set (root platform org owner)" .Values.rootOwner.email | quote }}
             - name: PLATFORM_ROOT_ADMIN_EMAILS
               value: {{ join "," .Values.rootAdmins.emails | quote }}
             # Kafka brokers for publishing identity/email events (Plan B/C).

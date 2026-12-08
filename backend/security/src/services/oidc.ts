@@ -6,6 +6,7 @@ import { User } from '../types/shared';
 import { defaultEventPublisher } from './eventPublisher';
 import { mintId, toUuid } from '@izzywdev/fuzefront-identity';
 import { logger } from '../lib/logger';
+import { ensureRootOwnerIfConfigured } from './rootOwnerBootstrap';
 import { AuthentikTenant, allTenants, currentTenant, runWithTenant } from '../providers/authentik/tenants';
 
 /**
@@ -532,6 +533,10 @@ export async function syncUserToDatabase(userinfo: any): Promise<User> {
         userRow = newUser;
 
         logger.info({ email, userId: newUser.id }, 'oidc: created new user');
+
+        // If this is the configured platform owner (ROOT_OWNER_EMAIL), make them
+        // root-org owner + admin right now. No-op for everyone else; never throws.
+        await ensureRootOwnerIfConfigured(db, email);
 
         // Best-effort publish; failure leaves the outbox row 'pending' for replay.
         try {

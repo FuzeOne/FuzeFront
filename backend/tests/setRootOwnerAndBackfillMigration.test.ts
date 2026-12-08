@@ -146,4 +146,28 @@ describe('migration 029 — set root owner + backfill root memberships (FF-EPIC-
 
     expect(await db('organizations').where({ id: ROOT_ORG_ID }).first()).toBeDefined()
   })
+
+  it('NO FALLBACK: when the configured owner is absent the registrar / oldest user never becomes root owner, but members are still backfilled', async () => {
+    process.env.ROOT_OWNER_EMAIL = `absent-${uuidv4().slice(0, 8)}@test.local`
+
+    await inRollback(async trx => {
+      const REGISTRAR = '00000000-0000-0000-0000-000000000001'
+      if (!(await trx('users').where({ id: REGISTRAR }).first())) {
+        await trx('users').insert({
+          id: REGISTRAR, email: 'platform-registrar@fuzefront.local', first_name: 'P', last_name: 'R',
+          roles: JSON.stringify(['admin', 'user']), created_at: new Date('2000-01-01'), updated_at: new Date(),
+        })
+      }
+      await trx('organizations').where({ id: ROOT_ORG_ID }).update({ owner_id: REGISTRAR })
+      const otherId = await insertUser(trx, `other-${uuidv4().slice(0, 8)}@test.local`)
+
+      await migration029.up(trx)
+
+      const root = await trx('organizations').where({ id: ROOT_ORG_ID }).first()
+      expect(root.owner_id).toBe(REGISTRAR) // untouched placeholder, never adopted by "oldest user"
+      expect(root.owner_id).not.toBe(otherId)
+      const m = await trx('organization_memberships').where({ user_id: otherId, organization_id: ROOT_ORG_ID }).first()
+      expect(m.role).toBe('member')
+    })
+  })
 })

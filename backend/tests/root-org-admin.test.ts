@@ -11,6 +11,8 @@ import {
   ensureRootOrgAdmins,
   parseRootAdminEmails,
   promoteConfiguredRootAdmins,
+  resolveRootAdminEmails,
+  DEFAULT_ROOT_OWNER_EMAIL,
 } from '../src/services/rootOrgAdmin'
 import { ROOT_ORG_ID } from '../src/migrations/015_seed_root_platform_organization'
 
@@ -371,5 +373,95 @@ describe('configured root admins (PLATFORM_ROOT_ADMIN_EMAILS)', () => {
     expect(order.indexOf(`instance:${ROOT_ORG_ID}`)).toBeLessThan(
       order.indexOf(`grant:${listed}:${ROOT_ORG_ID}`)
     )
+  })
+})
+
+describe('root owner is part of the deployment bootstrap (ROOT_OWNER_EMAIL)', () => {
+  const OLD = process.env.ROOT_OWNER_EMAIL
+  const OLD_ADMINS = process.env.PLATFORM_ROOT_ADMIN_EMAILS
+
+  afterEach(async () => {
+    if (OLD === undefined) delete process.env.ROOT_OWNER_EMAIL
+    else process.env.ROOT_OWNER_EMAIL = OLD
+    if (OLD_ADMINS === undefined) delete process.env.PLATFORM_ROOT_ADMIN_EMAILS
+    else process.env.PLATFORM_ROOT_ADMIN_EMAILS = OLD_ADMINS
+    await db('organizations')
+      .where({ id: ROOT_ORG_ID })
+      .update({ owner_id: PLATFORM_REGISTRAR_ID })
+  })
+
+  it('resolveRootAdminEmails: owner first, default when unset/invalid, deduped with the admin list', () => {
+    expect(resolveRootAdminEmails(undefined, undefined)).toEqual([DEFAULT_ROOT_OWNER_EMAIL])
+    expect(resolveRootAdminEmails('', 'not-an-email')).toEqual([DEFAULT_ROOT_OWNER_EMAIL])
+    expect(resolveRootAdminEmails('b@y.io, O@x.io', ' O@x.io ')).toEqual(['o@x.io', 'b@y.io'])
+  })
+
+  it('fresh deployment: owner signs in after migrations -> boot step makes them root owner + admin + org-admin, no override injected', async () => {
+    const id = await createUser(['user'])
+    process.env.ROOT_OWNER_EMAIL = await emailOf(id)
+    delete process.env.PLATFORM_ROOT_ADMIN_EMAILS
+    const rec = recorder()
+
+    expect((await db('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(
+      PLATFORM_REGISTRAR_ID
+    )
+    const granted = await ensureConfiguredRootAdmins({
+      db,
+      assignOrgAdmin: rec.assignOrgAdmin,
+      ensureOrgInstance: async () => true,
+    })
+
+    expect(granted).toContain(id)
+    expect((await db('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(id)
+    expect(await rootMembership(id)).toMatchObject({ role: 'owner', status: 'active' })
+    expect(await userRoles(id)).toEqual(['user', 'admin'])
+    expect(rec.calls).toContainEqual({ userId: id, orgId: ROOT_ORG_ID })
+  })
+
+  it('existing deployment: second run changes nothing (idempotent)', async () => {
+    const id = await createUser(['user'])
+    process.env.ROOT_OWNER_EMAIL = await emailOf(id)
+    const rec = recorder()
+    const deps = { db, assignOrgAdmin: rec.assignOrgAdmin, ensureOrgInstance: async () => true }
+
+    await ensureConfiguredRootAdmins(deps)
+    await ensureConfiguredRootAdmins(deps)
+
+    expect(await userRoles(id)).toEqual(['user', 'admin'])
+    expect(
+      await db('organization_memberships').where({ user_id: id, organization_id: ROOT_ORG_ID })
+    ).toHaveLength(1)
+    expect((await db('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(id)
+  })
+
+  it('owner absent: the registrar is never granted anything and keeps no new authority', async () => {
+    process.env.ROOT_OWNER_EMAIL = `nobody-${uuidv4().slice(0, 8)}@test.local`
+    const rec = recorder()
+
+    const granted = await ensureConfiguredRootAdmins({
+      db,
+      assignOrgAdmin: rec.assignOrgAdmin,
+      ensureOrgInstance: async () => true,
+    })
+
+    expect(granted).toEqual([])
+    expect(rec.calls.map(c => c.userId)).not.toContain(PLATFORM_REGISTRAR_ID)
+  })
+
+  it('registrar already recorded as owner is repaired to the real owner once they exist', async () => {
+    const early = await createUser(['user']) // an older, unrelated user
+    const id = await createUser(['user'])
+    process.env.ROOT_OWNER_EMAIL = await emailOf(id)
+    await db('organizations').where({ id: ROOT_ORG_ID }).update({ owner_id: PLATFORM_REGISTRAR_ID })
+
+    await ensureConfiguredRootAdmins({
+      db,
+      assignOrgAdmin: recorder().assignOrgAdmin,
+      ensureOrgInstance: async () => true,
+    })
+
+    const root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
+    expect(root.owner_id).toBe(id)
+    expect(root.owner_id).not.toBe(early)
   })
 })

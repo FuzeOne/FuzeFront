@@ -86,6 +86,34 @@ export function parseRootAdminEmails(
   ]
 }
 
+/** Not a secret — the repo's CODEOWNER. Overridden by ROOT_OWNER_EMAIL (Helm `rootOwner.email`). */
+export const DEFAULT_ROOT_OWNER_EMAIL = 'izzy.weinberg@gmail.com'
+
+export function resolveRootOwnerEmail(
+  raw: string | undefined = process.env.ROOT_OWNER_EMAIL
+): string {
+  const v = (raw ?? '').trim().toLowerCase()
+  return v.includes('@') ? v : DEFAULT_ROOT_OWNER_EMAIL
+}
+
+/**
+ * The effective configured root administrators: the platform owner
+ * (ROOT_OWNER_EMAIL) FIRST — so it is the one that adopts root ownership from
+ * the registrar placeholder — then PLATFORM_ROOT_ADMIN_EMAILS. This is what
+ * makes the owner part of every deployment's bootstrap with no manual step:
+ * boot + the 5-minute interval promote them as soon as their `users` row
+ * exists. The security-service applies the DB half immediately at user
+ * creation (backend/security/src/services/rootOwnerBootstrap.ts).
+ */
+export function resolveRootAdminEmails(
+  rawAdmins: string | undefined = process.env.PLATFORM_ROOT_ADMIN_EMAILS,
+  rawOwner: string | undefined = process.env.ROOT_OWNER_EMAIL
+): string[] {
+  return [
+    ...new Set([resolveRootOwnerEmail(rawOwner), ...parseRootAdminEmails(rawAdmins)]),
+  ]
+}
+
 function rolesOf(user: { roles: unknown }): string[] {
   const r = typeof user.roles === 'string' ? JSON.parse(user.roles) : user.roles
   return Array.isArray(r) ? r : []
@@ -183,7 +211,7 @@ function getDeps(overrides?: Partial<RootOrgAdminDeps>): RootOrgAdminDeps {
     isEmployeeTriggerEnabled:
       overrides?.isEmployeeTriggerEnabled ??
       (() => isEmployeeConsoleEnabled()),
-    rootAdminEmails: overrides?.rootAdminEmails ?? parseRootAdminEmails(),
+    rootAdminEmails: overrides?.rootAdminEmails ?? resolveRootAdminEmails(),
   }
 }
 

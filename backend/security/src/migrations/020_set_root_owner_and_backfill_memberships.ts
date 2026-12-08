@@ -28,23 +28,33 @@ interface UserRow {
   id: string
 }
 
+/**
+ * The configured owner ONLY (ROOT_OWNER_EMAIL, else the documented default).
+ *
+ * There is deliberately NO fallback to "the oldest user" or to the
+ * `platform-registrar` service principal. The registrar is a token-only
+ * identity: making it root owner is a privilege problem, and "oldest user" on a
+ * fresh deployment IS the registrar. When the owner does not exist yet (a new
+ * deployment: migrations run before any human signs in) this returns undefined
+ * and the owner step is skipped; the idempotent boot / first-sign-in bootstrap
+ * (services/rootOwnerBootstrap.ts) assigns ownership once their user row exists.
+ * A migration runs once and cannot self-correct.
+ */
 async function resolveOwner(knex: Knex): Promise<UserRow | undefined> {
   const email = process.env.ROOT_OWNER_EMAIL || DEFAULT_ROOT_OWNER_EMAIL
-  return (
-    (await knex('users').whereRaw('lower(email) = lower(?)', [email]).first()) ??
-    (await knex('users')
-      .whereNot({ id: PLATFORM_REGISTRAR_ID })
-      .orderBy('created_at', 'asc')
-      .first()) ??
-    (await knex('users').where({ id: PLATFORM_REGISTRAR_ID }).first())
-  )
+  return knex('users')
+    .whereRaw('lower(email) = lower(?)', [email])
+    .whereNot({ id: PLATFORM_REGISTRAR_ID })
+    .first()
 }
 
 export async function up(knex: Knex): Promise<void> {
   const owner = await resolveOwner(knex)
   if (!owner) {
-    console.log('[020] no users yet — nothing to own or backfill')
-    return
+    console.log(
+      '[020] configured root owner has no user row yet — skipping the owner step ' +
+        '(the boot / first-sign-in bootstrap assigns it); backfilling members only'
+    )
   }
 
   const root = await knex('organizations').where({ id: ROOT_ORG_ID }).first()
@@ -57,19 +67,21 @@ export async function up(knex: Knex): Promise<void> {
     return
   }
 
-  if (root.owner_id !== owner.id) {
-    await knex('organizations').where({ id: ROOT_ORG_ID }).update({ owner_id: owner.id })
-    console.log(`[020] set root ${ROOT_ORG_ID} owner_id ${root.owner_id ?? '<null>'} -> ${owner.id}`)
-  }
+  if (owner) {
+    if (root.owner_id !== owner.id) {
+      await knex('organizations').where({ id: ROOT_ORG_ID }).update({ owner_id: owner.id })
+      console.log(`[020] set root ${ROOT_ORG_ID} owner_id ${root.owner_id ?? '<null>'} -> ${owner.id}`)
+    }
 
-  await knex.raw(
-    `INSERT INTO organization_memberships
-       (id, user_id, organization_id, role, status, joined_at, permissions, metadata)
-     VALUES (gen_random_uuid(), ?, ?, 'owner', 'active', NOW(), '{}'::jsonb, '{}'::jsonb)
-     ON CONFLICT (user_id, organization_id)
-       DO UPDATE SET role = 'owner', status = 'active'`,
-    [owner.id, ROOT_ORG_ID]
-  )
+    await knex.raw(
+      `INSERT INTO organization_memberships
+         (id, user_id, organization_id, role, status, joined_at, permissions, metadata)
+       VALUES (gen_random_uuid(), ?, ?, 'owner', 'active', NOW(), '{}'::jsonb, '{}'::jsonb)
+       ON CONFLICT (user_id, organization_id)
+         DO UPDATE SET role = 'owner', status = 'active'`,
+      [owner.id, ROOT_ORG_ID]
+    )
+  }
 
   const backfill = await knex.raw(
     `INSERT INTO organization_memberships
@@ -84,7 +96,7 @@ export async function up(knex: Knex): Promise<void> {
     [ROOT_ORG_ID, ROOT_ORG_ID]
   )
   const inserted = (backfill as { rowCount?: number }).rowCount ?? 0
-  console.log(`[020] root owner=${owner.id}; backfilled ${inserted} member row(s)`)
+  console.log(`[020] root owner=${owner?.id ?? '<not yet created>'}; backfilled ${inserted} member row(s)`)
 }
 
 export async function down(_knex: Knex): Promise<void> {
