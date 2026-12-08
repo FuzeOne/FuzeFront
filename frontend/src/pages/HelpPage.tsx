@@ -6,11 +6,11 @@ import { useCurrentUser } from '../lib/shared'
 // (tracked follow-up: it needs product-designer frames + ui-runtime-validation), the Help
 // Center renders accurate overviews here and links to the full guides and the Developer
 // Portal. No fact is hard-coded here that is not verified against the current platform.
-const DOCS = 'https://github.com/izzywdev/FuzeFront/tree/master/docs/help'
+const DOCS = 'https://github.com/FuzeOne/FuzeFront/tree/master/docs/help'
 const USER_GUIDE = `${DOCS}/user-guide`
 const DEV_GUIDE = `${DOCS}/developer-guide`
 const DEV_PORTAL = 'https://developers.fuzefront.com'
-const ISSUES = 'https://github.com/izzywdev/FuzeFront/issues'
+const ISSUES = 'https://github.com/FuzeOne/FuzeFront/issues'
 
 interface TabProps {
   id: string

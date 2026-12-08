@@ -193,10 +193,10 @@ Source: `.claude/skills/unleash-flag-enable/SKILL.md` and `.github/workflows/pro
 Preconditions (skill): the flag is default-OFF and tested both ways (done, see the flag runbook); an owner decision (who, target %, date) is recorded on the requesting PR/issue; the flag is in `WEB_EXPOSED_FLAGS` (it is).
 
 ```
-gh workflow run prod-unleash-ops.yml --repo izzywdev/FuzeFront \
+gh workflow run prod-unleash-ops.yml --repo FuzeOne/FuzeFront \
   -f flags=selection-lists -f action=enable -f rollout=10     # then 25, 50, 100
 # rollback / disable:
-gh workflow run prod-unleash-ops.yml --repo izzywdev/FuzeFront \
+gh workflow run prod-unleash-ops.yml --repo FuzeOne/FuzeFront \
   -f flags=selection-lists -f action=disable
 ```
 
@@ -230,10 +230,10 @@ Console-clean check (`ui-runtime-validation` skill) on `/settings/selection-list
 
 ```
 # workload gate (stage 0)
-gh workflow run cluster-query.yml --repo izzywdev/FuzeInfra -f kubectl_args='-n fuzefront get pods -l app=fuzefront-selection-list-service -o wide'
-gh workflow run cluster-query.yml --repo izzywdev/FuzeInfra -f kubectl_args='-n fuzefront logs deploy/fuzefront-selection-list-service --tail=100'
-gh workflow run cluster-query.yml --repo izzywdev/FuzeInfra -f kubectl_args='-n fuzefront get secret selection-list-secrets'
-gh workflow run cluster-query.yml --repo izzywdev/FuzeInfra -f kubectl_args='-n fuzeinfra get svc'      # Kafka/Postgres service names
+gh workflow run cluster-query.yml --repo FuzeOne/FuzeInfra -f kubectl_args='-n fuzefront get pods -l app=fuzefront-selection-list-service -o wide'
+gh workflow run cluster-query.yml --repo FuzeOne/FuzeInfra -f kubectl_args='-n fuzefront logs deploy/fuzefront-selection-list-service --tail=100'
+gh workflow run cluster-query.yml --repo FuzeOne/FuzeInfra -f kubectl_args='-n fuzefront get secret selection-list-secrets'
+gh workflow run cluster-query.yml --repo FuzeOne/FuzeInfra -f kubectl_args='-n fuzeinfra get svc'      # Kafka/Postgres service names
 ```
 
 Edge probe (not cluster): `curl -s -o /dev/null -w '%{http_code}\n' https://app.fuzefront.com/api/v1/selection-lists` -> `401` unauthenticated (auth runs before the flag gate), `404` authenticated with the flag OFF.
@@ -350,9 +350,9 @@ after `activeDeadlineSeconds`, kept for `ttlSecondsAfterFinished`). Read the rep
 next change (the hook would otherwise re-run on every sync):
 
 ```bash
-gh workflow run cluster-query.yml --repo izzywdev/FuzeInfra \
+gh workflow run cluster-query.yml --repo FuzeOne/FuzeInfra \
   -f kubectl_args='-n fuzefront logs job/fuzefront-selection-list-rollout-audit-dry-run'
-gh workflow run cluster-query.yml --repo izzywdev/FuzeInfra \
+gh workflow run cluster-query.yml --repo FuzeOne/FuzeInfra \
   -f kubectl_args='-n fuzefront get job fuzefront-selection-list-rollout-audit-dry-run'   # exit code: COMPLETIONS 1/1 = 0, Failed = 1/2/3
 ```
 

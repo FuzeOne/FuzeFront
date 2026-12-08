@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/izzywdev/FuzeFront/docs/help/manifest.schema.json",
+  "$id": "https://github.com/FuzeOne/FuzeFront/docs/help/manifest.schema.json",
   "title": "FuzeFront Help Center manifest",
   "description": "Index of record for the in-app help system. gate-help-conformance enforces bidirectional coverage between the articles listed here and the published .md files on disk.",
   "type": "object",

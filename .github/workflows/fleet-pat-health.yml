@@ -57,13 +57,13 @@ env:
   # it to cut a release — FuzeFront for this health check itself, FuzeSDLC for fleet secret
   # provisioning. Listing them would check a release workflow that does not exist.
   FLEET_REPOS: >-
-    izzywdev/FuzeX
-    izzywdev/FuzeFinance
-    izzywdev/FuzeExecutive
-    izzywdev/FuzePlan
-    izzywdev/FuzeCall
-    izzywdev/FuzeDeploy
-    izzywdev/FuzeMerchandize=build-and-push.yml
+    FuzeOne/FuzeX
+    FuzeOne/FuzeFinance
+    FuzeOne/FuzeExecutive
+    FuzeOne/FuzePlan
+    FuzeOne/FuzeCall
+    FuzeOne/FuzeDeploy
+    FuzeOne/FuzeMerchandize=build-and-push.yml
   WORKFLOW_FILE: "release.yml"
   CRED_STEP_NAME: "Require the release credential"
 
