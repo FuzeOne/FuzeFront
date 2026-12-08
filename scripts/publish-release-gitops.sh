@@ -56,8 +56,8 @@ if [[ -n "${RELEASE_MASTER_SHA:-}" ]]; then
     mapfile -t bumped < <(awk -v tag="$tag" '
       { sub(/\r$/, "") }
       found { if ($1 == "tag:") { t=$2; gsub(/"/, "", t); if (t == tag) print img } found=0 }
-      match($0, /repository: ghcr\.io\/izzywdev\/[a-z0-9-]+$/) {
-        img=substr($0, RSTART + length("repository: ghcr.io/izzywdev/")); found=1 }' "$work/candidate.yaml")
+      match($0, /repository: ghcr\.io\/(izzywdev|fuzeone)\/[a-z0-9-]+$/) {
+        img=substr($0, RSTART); sub(/^repository: ghcr\.io\/[a-z0-9-]+\//, "", img); found=1 }' "$work/candidate.yaml")
     allowed=" "
     for img in "${bumped[@]}"; do
       verdict=$(SHA="$tag" GITHUB_SHA="$source_sha" MASTER_SHA="$fresh_master" VP_CURRENT="$work/vp-fresh.yaml" \
@@ -69,8 +69,8 @@ if [[ -n "${RELEASE_MASTER_SHA:-}" ]]; then
       hot { hot=0
         if ($0 ~ /^[[:space:]]*tag:/) { match($0, /^[[:space:]]*/)
           n++; print substr($0, 1, RLENGTH) "tag: " tag ($0 ~ /\r$/ ? "\r" : ""); next } }
-      match($0, /repository: ghcr\.io\/izzywdev\/[a-z0-9-]+\r?$/) {
-        i=substr($0, RSTART + length("repository: ghcr.io/izzywdev/")); sub(/\r$/, "", i)
+      match($0, /repository: ghcr\.io\/(izzywdev|fuzeone)\/[a-z0-9-]+\r?$/) {
+        i=substr($0, RSTART); sub(/^repository: ghcr\.io\/[a-z0-9-]+\//, "", i); sub(/\r$/, "", i)
         if (index(allowed, " " i " ")) hot=1 }
       { print }
       END { print n + 0 > countfile }' "$work/vp-fresh.yaml" > "$work/vp-new.yaml"

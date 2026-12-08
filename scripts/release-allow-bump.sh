@@ -34,14 +34,15 @@ skip() { # <reason> <message>
 
 # Current tag for THIS image's block. The match is anchored exactly like the awk
 # passes in release.yml / publish-release-gitops.sh: the whole line must be
-# `repository: ghcr.io/izzywdev/<img>` (CRLF tolerated, nothing after it), and
+# `repository: ghcr.io/<owner>/<img>` (owner izzywdev or fuzeone, so this composes
+# with the GHCR owner migration; CRLF tolerated, nothing after it), and
 # the image name is compared for EQUALITY, so a `# ghcr.io/izzywdev/...` comment
 # or an image whose name is a prefix of another can never select the wrong block.
 cur=$(awk -v img="${img}" '
   { sub(/\r$/,"") }
   found { if ($1=="tag:") print $2; exit }
-  /^[[:space:]]*repository:[[:space:]]*ghcr\.io\/izzywdev\/[a-z0-9-]+[[:space:]]*$/ {
-    n=$0; sub(/^.*\/izzywdev\//,"",n); sub(/[[:space:]]+$/,"",n)
+  /^[[:space:]]*repository:[[:space:]]*ghcr\.io\/(izzywdev|fuzeone)\/[a-z0-9-]+[[:space:]]*$/ {
+    n=$0; sub(/^.*\/(izzywdev|fuzeone)\//,"",n); sub(/[[:space:]]+$/,"",n)
     if (n == img) found=1 }' "$VP_CURRENT")
 cur=${cur//\"/}
 

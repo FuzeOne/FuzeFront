@@ -426,6 +426,11 @@ class AllowBumpTest(unittest.TestCase):
         text = f"i:\r\n  repository: ghcr.io/izzywdev/{img}\r\n  tag: {self.base[:12]}\r\n"
         r, _ = self.run_gate(img, "", [], vp_text=text)
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "1"), r.stderr)
+        # GHCR owner migration (izzywdev -> fuzeone): a migrated block resolves too,
+        # so the gate keeps working once values-prod carries the new owner.
+        text = f"i:\n  repository: ghcr.io/fuzeone/{img}\n  tag: {self.base[:12]}\n"
+        r, _ = self.run_gate(img, "", [], vp_text=text)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "1"), r.stderr)
 
     def test_apps_client_and_vendored_roots_map_to_their_consumers(self):
         # apps-client -> frontend only; design-system -> standalone vendoring
@@ -580,6 +585,16 @@ elif a[0] == "api":
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertIn("expected 2 tag rewrite(s)", r.stdout)
         self.assertFalse((self.state / "created").exists())
+
+    def test_late_ghcr_owner_migration_still_bumps(self):
+        # Fresh master migrated the image owner izzywdev -> fuzeone in the late
+        # window; the re-evaluation must still resolve and rewrite both blocks.
+        migrated = self.values(self.prev, self.prev).replace("ghcr.io/izzywdev/", "ghcr.io/fuzeone/")
+        r, _ = self.publish({FILE: migrated})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        body = self.pushed(f"refs/heads/{self.branch}:{FILE}")
+        self.assertEqual(body.count("tag: " + self.tag), 2)
+        self.assertEqual(body.count("ghcr.io/fuzeone/"), 2)
 
     def test_late_unresolved_service_does_not_abort_when_others_are_allowed(self):
         r, _ = self.publish({FILE: self.values("stable-pin", self.prev)})
