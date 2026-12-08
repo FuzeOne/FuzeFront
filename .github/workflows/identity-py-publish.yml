@@ -10,8 +10,8 @@ name: Publish fuzefront-identity (Python)
 # authenticates against (the same GITHUB_TOKEN that serves npm.pkg.github.com).
 #
 # Consumers install either:
-#   pip install https://github.com/izzywdev/FuzeFront/releases/download/identity-py-vX.Y.Z/fuzefront_identity-X.Y.Z-py3-none-any.whl
-#   pip install "git+https://github.com/izzywdev/FuzeFront.git@identity-py-vX.Y.Z#subdirectory=packages/identity-py"
+#   pip install https://github.com/FuzeOne/FuzeFront/releases/download/identity-py-vX.Y.Z/fuzefront_identity-X.Y.Z-py3-none-any.whl
+#   pip install "git+https://github.com/FuzeOne/FuzeFront.git@identity-py-vX.Y.Z#subdirectory=packages/identity-py"
 # The first is preferred — it is a pinned immutable artifact and needs no git.
 
 on:

@@ -49,7 +49,7 @@ jobs:
       - name: Checkout FuzeInfra at the pinned commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: izzywdev/FuzeInfra
+          repository: FuzeOne/FuzeInfra
           ref: ${{ steps.pin.outputs.commit }}
           path: .fuzeinfra-src
           token: ${{ secrets.GITHUB_TOKEN }}

@@ -262,6 +262,11 @@ connectors:
   # 8000 development port makes every connector status request fail at the
   # FuzeFront proxy with a 502, even when the FuzeKeys pods are healthy.
   fuzekeysUrl: "http://fuzekeys-backend.fuzekeys.svc.cluster.local:8002"
+  # Canonical browser-facing origin for OAuth callback registration. Leave
+  # empty in environments where the in-cluster ingress TLS setting matches the
+  # public edge; production sets this because Cloudflare terminates HTTPS
+  # before traffic reaches the HTTP-only cluster ingress.
+  publicBaseUrl: ""
 
 # Backend 3-way split (dual-serving). Both default to disabled; the old backend
 # still serves every route until the Phase 3 cutover flips routing. Enable in
@@ -499,7 +504,7 @@ mcp:
     # GHCR (digest sha256:442078552b16112f007323085a28bdc17c1eb67b0c7eec37cd670f094352c3de).
     # `0.1.0` was NEVER published despite several charts referencing it — do not
     # reintroduce it.
-    tag: "1abe510f5981"
+    tag: "9a0218e1f232"
     pullPolicy: IfNotPresent
   # Empty = derive from the in-cluster applications-service Service, INCLUDING
   # the /api/v1/app-registry prefix the contract's `servers` entry declares.
@@ -527,17 +532,17 @@ mcp:
     enabled: false
 
 # FuzeFront's own per-product A2A (agent-to-agent) pod. Runs the EXISTING shared
-# ghcr.io/izzywdev/fuzeagent-a2a image (izzywdev/FuzeAgent CI builds/publishes
+# ghcr.io/izzywdev/fuzeagent-a2a image (FuzeOne/FuzeAgent CI builds/publishes
 # it; this chart never builds it) configured, via the mounted values.json, to
 # serve exactly one tenant: this repo's `app-shell-platform` role. See
 # docs/a2a/README.md (the investigation that produced this exact shape) and
-# izzywdev/FuzeAgent's docs/a2a/per-product-pod.md (the canonical recipe — do
+# FuzeOne/FuzeAgent's docs/a2a/per-product-pod.md (the canonical recipe — do
 # not re-derive it). Deliberately NOT a second A2A server implementation and
 # NOT onboarded onto the shared a2a-shared/fuzeagent server: the owner decision
 # is one pod per product for blast-radius isolation.
 # `a2a:` is serialised VERBATIM into the ConfigMap the server reads
 # (A2A_VALUES_FILE) — see templates/a2a.yaml. It mirrors EXACTLY the frozen
-# contract interface (izzywdev/FuzeAgent's
+# contract interface (FuzeOne/FuzeAgent's
 # agent-templates/contracts/a2a/v1/schema/values-interface.schema.json),
 # additionalProperties:false at every level: no invented keys here. Pure
 # deployment mechanics (replicas, resources, scheduling, the git-clone
@@ -1137,7 +1142,7 @@ selectionListsMcp:
     repository: ghcr.io/izzywdev/fuze-mcp-gateway
     # Same image as the app-registry MCP gateway. Version must be kept in sync
     # with mcp.image.tag above whenever the gateway image is bumped.
-    tag: "12cb4f787248"
+    tag: "9a0218e1f232"
     pullPolicy: IfNotPresent
   resources:
     requests:
@@ -1163,7 +1168,7 @@ configMcp:
   image:
     repository: ghcr.io/izzywdev/fuze-mcp-gateway
     # Same image as the app-registry gateway; keep in sync with mcp.image.tag.
-    tag: "1abe510f5981"
+    tag: "9a0218e1f232"
     pullPolicy: IfNotPresent
   resources:
     requests:

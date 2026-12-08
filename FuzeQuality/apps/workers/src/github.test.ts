@@ -169,7 +169,7 @@ describe('GitHub workflow artifact evidence', () => {
     }))
 
     const result = githubWorkflowArtifactEvidence({
-      owner: 'izzywdev',
+      owner: 'FuzeOne',
       name: 'FuzeFront',
       runId: '4242',
       attempt: 1,
@@ -189,7 +189,7 @@ describe('GitHub workflow artifact evidence', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ run_attempt: 1, run_started_at: '2026-10-18T04:00:00.000Z' }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ unexpected: 'secret body' }), { status: 200 }))
     await expect(githubWorkflowArtifactEvidence({
-      owner: 'izzywdev', name: 'FuzeFront', runId: '4242', installationId: '1234',
+      owner: 'FuzeOne', name: 'FuzeFront', runId: '4242', installationId: '1234',
       attempt: 1,
       tokenProvider: async () => 'secret', fetcher,
     })).rejects.toMatchObject({
@@ -212,7 +212,7 @@ describe('GitHub workflow artifact evidence', () => {
     ] }), { status: 200 }))
 
     await expect(githubWorkflowArtifactEvidence({
-      owner: 'izzywdev',
+      owner: 'FuzeOne',
       name: 'FuzeFront',
       runId: '4242',
       attempt: 1,
@@ -223,16 +223,16 @@ describe('GitHub workflow artifact evidence', () => {
       truncated: false,
       unverifiedLinks: [],
       links: [
-        { kind: 'video', name: 'fuzequality-post-prod-playwright-video', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/11' },
-        { kind: 'report', name: 'playwright-report', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/12' },
-        { kind: 'trace', name: 'browser-trace', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/13' },
-        { kind: 'screenshot', name: 'failure-screenshots', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/14' },
-        { kind: 'log', name: 'service-logs', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/15' },
-        { kind: 'other', name: 'raw-artifacts', url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/16' },
+        { kind: 'video', name: 'fuzequality-post-prod-playwright-video', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/11' },
+        { kind: 'report', name: 'playwright-report', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/12' },
+        { kind: 'trace', name: 'browser-trace', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/13' },
+        { kind: 'screenshot', name: 'failure-screenshots', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/14' },
+        { kind: 'log', name: 'service-logs', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/15' },
+        { kind: 'other', name: 'raw-artifacts', url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/16' },
       ],
     })
     expect(fetcher).toHaveBeenNthCalledWith(2,
-      'https://api.github.com/repos/izzywdev/FuzeFront/actions/runs/4242/artifacts?per_page=100',
+      'https://api.github.com/repos/FuzeOne/FuzeFront/actions/runs/4242/artifacts?per_page=100',
       expect.objectContaining({ headers: expect.objectContaining({ authorization: 'Bearer secret' }), signal: expect.any(AbortSignal) }),
     )
   })
@@ -250,17 +250,17 @@ describe('GitHub workflow artifact evidence', () => {
       ] }), { status: 200 }))
 
     await expect(githubWorkflowArtifactEvidence({
-      owner: 'izzywdev', name: 'FuzeFront', runId: '4242', attempt: 2, installationId: '1234',
+      owner: 'FuzeOne', name: 'FuzeFront', runId: '4242', attempt: 2, installationId: '1234',
       tokenProvider: async () => 'secret', fetcher,
     })).resolves.toEqual({
       truncated: false,
       links: [{
         kind: 'video', name: 'attempt-two-video',
-        url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/20',
+        url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/20',
       }],
       unverifiedLinks: [{
         kind: 'video', name: 'run-video-without-timestamp',
-        url: 'https://github.com/izzywdev/FuzeFront/actions/runs/4242/artifacts/40',
+        url: 'https://github.com/FuzeOne/FuzeFront/actions/runs/4242/artifacts/40',
       }],
     })
     expect(fetcher).toHaveBeenNthCalledWith(2, expect.stringContaining('/attempts/2'), expect.any(Object))
@@ -282,7 +282,7 @@ describe('GitHub workflow artifact evidence', () => {
       ] }), { status: 200 }))
 
     const result = await githubWorkflowArtifactEvidence({
-      owner: 'izzywdev', name: 'FuzeFront', runId: '4242', installationId: '1234',
+      owner: 'FuzeOne', name: 'FuzeFront', runId: '4242', installationId: '1234',
       attempt: 1,
       tokenProvider: async () => 'secret', fetcher,
     })
@@ -305,7 +305,7 @@ describe('GitHub workflow artifact evidence', () => {
       .mockImplementation(async () => new Response(JSON.stringify({ total_count: 1001, artifacts }), { status: 200 }))
 
     const result = await githubWorkflowArtifactEvidence({
-      owner: 'izzywdev', name: 'FuzeFront', runId: '4242', installationId: '1234',
+      owner: 'FuzeOne', name: 'FuzeFront', runId: '4242', installationId: '1234',
       attempt: 1,
       tokenProvider: async () => 'secret', fetcher,
     })
@@ -317,7 +317,7 @@ describe('GitHub workflow artifact evidence', () => {
   it('rejects invalid run identity before requesting an installation token', async () => {
     const tokenProvider = vi.fn(async () => 'secret')
     await expect(githubWorkflowArtifactEvidence({
-      owner: 'izzywdev', name: 'FuzeFront', runId: '../42', installationId: '1234', tokenProvider,
+      owner: 'FuzeOne', name: 'FuzeFront', runId: '../42', installationId: '1234', tokenProvider,
       attempt: 1,
     })).rejects.toThrow('Invalid GitHub Actions run ID')
     expect(tokenProvider).not.toHaveBeenCalled()

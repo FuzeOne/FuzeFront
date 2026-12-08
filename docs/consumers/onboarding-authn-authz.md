@@ -185,7 +185,7 @@ For M2M callers, introspect the token instead:
 
 > **Status:** the AuthZ endpoints below are **live** in the Security service
 > (`backend/security/src/routes/authz.ts`, mounted at `/api/v1/security` —
-> merged izzywdev/FuzeFront#272) — this banner previously said "not yet live"
+> merged FuzeOne/FuzeFront#272) — this banner previously said "not yet live"
 > after AuthN shipped first; that has been true since mid-2026 and this doc
 > was simply stale. `Authorization: Bearer <token>` accepts EITHER a
 > FuzeFront human session token OR a machine `client_credentials` token (S2S

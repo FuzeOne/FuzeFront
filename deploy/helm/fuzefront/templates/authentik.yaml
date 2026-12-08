@@ -127,7 +127,7 @@
       optional: true
 # Airflow's UI (Flask-AppBuilder AUTH_OAUTH). The consumer side is
 # fuzeinfra/airflow-oidc, gated behind airflow.oidc.enabled in
-# izzywdev/FuzeInfra's values-contabo.yaml.
+# FuzeOne/FuzeInfra's values-contabo.yaml.
 - name: AUTHENTIK_AIRFLOW_CLIENT_SECRET
   valueFrom:
     secretKeyRef:
@@ -135,7 +135,7 @@
       key: AIRFLOW_CLIENT_SECRET
       optional: true
 # LiteLLM's admin console (its "generic" OIDC provider). The consumer side is
-# fuzeinfra/litellm-oidc, gated behind sso.enabled in izzywdev/FuzeInfra's
+# fuzeinfra/litellm-oidc, gated behind sso.enabled in FuzeOne/FuzeInfra's
 # helm/litellm/values-contabo.yaml.
 - name: AUTHENTIK_LITELLM_CLIENT_SECRET
   valueFrom:

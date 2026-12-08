@@ -95,7 +95,9 @@ export function _clearPortalCacheForTests(): void {
  * site stayed flagged. Same form as routes/billing.ts's upstream-error logger.
  */
 function oneLineForLog(value: unknown): string {
-  return String(value).replace(/\r/g, ' ').replace(/\n/g, ' ')
+  // JSON.stringify: the only barrier js/log-injection accepts, and it escapes
+  // all control characters. See `oneLine` in backend/src/middleware/auth.ts.
+  return JSON.stringify(String(value)).slice(1, -1)
 }
 
 async function cached(

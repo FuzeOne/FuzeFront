@@ -14,7 +14,7 @@ name: Publish fuzefront-events to PyPI
 #
 # NOTE: PyPI trusted publishing requires a one-time setup in the PyPI web UI
 # (a human action) for the `fuzefront-events` project:
-#   Repository: izzywdev/FuzeFront
+#   Repository: FuzeOne/FuzeFront
 #   Workflow:   python-publish.yml
 #   Environment: pypi
 #

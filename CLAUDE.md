@@ -2,7 +2,7 @@
 
 This repo's `CLAUDE.md` **extends** the FuzeSDLC baseline. It does not duplicate it; where this overlay conflicts with the baseline, **this repo wins**, otherwise the baseline governs.
 
-- **Baseline (L0):** https://github.com/izzywdev/FuzeSDLC/blob/main/CLAUDE.baseline.md (precedence: repo overrides baseline)
+- **Baseline (L0):** https://github.com/FuzeOne/FuzeSDLC/blob/main/CLAUDE.baseline.md (precedence: repo overrides baseline)
 - **Tier:** `product`
 - **Expert:** `fuzefront-expert` — consult it first on any task to load architecture/deploy/gotcha context (it advises, it does not gate or own deliverables).
 - **Manifest:** `.fuze/manifest.json` declares the instantiated agent subset, design-system base, and hardening.
@@ -98,7 +98,7 @@ If you rotate the signing keystore or change the key alias, all four files must 
 
 **No UI is written before its design is approved.** This closes the SDLC gap that let unverified CSS ship, and — more importantly — that let six fully-built Security backends ship with **no UI at all** and nothing to catch it. Plan of record: `docs/planning/design-first-ui-pipeline.md`.
 
-**Frames stay in this repo — always. FuzeX manages their lifecycle, not their storage.** An earlier extraction (2026-08-10) briefly required *new* features to author frames directly in `izzywdev/FuzeX`'s `design-frames-service` instead of this repo; that was wrong and was corrected the next day (2026-08-11). Frames are data, like a `.fig` file — they're authored and version-controlled here, in every feature's own `design/frames/<feature>/`, exactly as before. What moved to FuzeX is the **lifecycle machinery**: per-flow approval/reject bound to a content stamp, and a navigable review site, shared with other products instead of reinvented per repo. See `.claude/skills/design-frames-lifecycle/SKILL.md` for the sync procedure, and FuzeX's `services/design-frames-service/docs/EXTRACTION.md` for the correction record.
+**Frames stay in this repo — always. FuzeX manages their lifecycle, not their storage.** An earlier extraction (2026-08-10) briefly required *new* features to author frames directly in `FuzeOne/FuzeX`'s `design-frames-service` instead of this repo; that was wrong and was corrected the next day (2026-08-11). Frames are data, like a `.fig` file — they're authored and version-controlled here, in every feature's own `design/frames/<feature>/`, exactly as before. What moved to FuzeX is the **lifecycle machinery**: per-flow approval/reject bound to a content stamp, and a navigable review site, shared with other products instead of reinvented per repo. See `.claude/skills/design-frames-lifecycle/SKILL.md` for the sync procedure, and FuzeX's `services/design-frames-service/docs/EXTRACTION.md` for the correction record.
 
 **The authoritative design artifact for every feature is a set of navigable HTML frames in this repo** — `design/frames/<feature>/` (`index.html` entry + ordered `01-*.html` screens + `tokens.css` + `manifest.json`), published to GitHub Pages for review, and optionally synced into `design-frames-service` (see `design-frames-lifecycle`) for per-flow approval/reject and its navigable review site. Not PenPot. PenPot is **parked** by owner decision; it complicates the loop without earning it, and a design tool that is not in the repo cannot be gated by CI. Frames are code: they diff, they review, they enforce.
 
@@ -143,6 +143,7 @@ This is not cosmetic. Each worktree is a full checkout (~2k files, plus `node_mo
 
 - **`scripts/reap-agent-worktrees.sh`** reclaims them. It runs automatically via the **`SessionStart` hook** in `.claude/settings.json`, so a fresh session self-heals; run it by hand any time launches start failing.
 - **Safety contract: work is never destroyed.** A worktree is reaped only if it has **no uncommitted changes** AND **no unpushed commits**. Anything dirty or unpushed is reported under `KEPT` and skipped so it can be salvaged. There is deliberately no `--force`.
+- **A running agent is never reaped.** Because the hook fires on *every* agent launch, a worktree is also skipped (reported under `IN USE`) while a live process has its cwd inside it or anything in it changed within `REAP_MIN_IDLE_MINUTES` (default 360). Without this, each new agent reaped its running siblings the moment their work was pushed — clean and pushed is a live agent's normal state — and four agents lost their shell mid-task in one session (2026-12-08). Tested in `scripts/__tests__/reap-agent-worktrees.test.mjs`.
 - `--dry-run` reports without changing anything.
 - This is the local counterpart to the branch policy below: `governance-nightly` reaps stale *branches* on the remote; the reaper reaps stale *worktrees* on the developer's disk. Neither covers the other.
 
@@ -329,11 +330,11 @@ Every agent-created branch must reach one of these terminal states — never lef
 
 **Every agent MUST open its own non-draft PR with the `auto-merge` label.** This is not optional and there is no safety net that does it for you. `auto-merge.yml` then calls `gh pr merge --auto --squash --delete-branch`, so the branch self-resolves once all CI gates pass — no human required for routine agent work.
 
-**GitHub Actions may now create and approve PRs on this repo.** `can_approve_pull_request_reviews` is `true` (`gh api repos/izzywdev/FuzeFront/actions/permissions/workflow`). Workflows that use `GITHUB_TOKEN` can open PRs via `gh pr create` and supply the required review via `gh pr review --approve`. The intent is that the gate set, not the human review step, is the production guard, and that a bot-authored, bot-approved PR clearing it ships to prod. That part is deliberate.
+**GitHub Actions may now create and approve PRs on this repo.** `can_approve_pull_request_reviews` is `true` (`gh api repos/FuzeOne/FuzeFront/actions/permissions/workflow`). Workflows that use `GITHUB_TOKEN` can open PRs via `gh pr create` and supply the required review via `gh pr review --approve`. The intent is that the gate set, not the human review step, is the production guard, and that a bot-authored, bot-approved PR clearing it ships to prod. That part is deliberate.
 
-**But only a context the ruleset REQUIRES can hold a merge, and most of the gates named in this file are not required.** Measured 2026-10-26 against `gh api repos/izzywdev/FuzeFront/rules/branches/master`, the required set is exactly 11 contexts — `gate-lint`, `gate-test`, `gate-build`, `gate-sast`, `gate-secret-scan`, `gate-dependency-scan`, `gate-frontend-build`, `gate-ds-conformance`, `gate-sealed-keys`, `Security Scan`, `In-repo packages resolve from source` — and `governance/required-checks.json`'s `repos.FuzeFront.required_now` mirrors it exactly. So of the four gates this section used to name as "the production guard", only `gate-ds-conformance` can actually stop anything. `gate-frames-first`, `gate-authz`, `gate-identifier`, `gate-toolchain`, `gate-frames-schema` and `gate-claims` run and report, but auto-merge does not wait on them: **a PR can merge with any of them red.** Treat a red non-required gate as a defect to fix, not as something CI will catch for you. Widening the set is `governance/required-status-checks.json` (the desired list, 40 contexts) plus `docs/runbooks/widen-required-checks.md`, and it needs admin rights this repo's CI does not hold — owner `@izzywdev`.
+**But only a context the ruleset REQUIRES can hold a merge, and most of the gates named in this file are not required.** Measured 2026-10-26 against `gh api repos/FuzeOne/FuzeFront/rules/branches/master`, the required set is exactly 11 contexts — `gate-lint`, `gate-test`, `gate-build`, `gate-sast`, `gate-secret-scan`, `gate-dependency-scan`, `gate-frontend-build`, `gate-ds-conformance`, `gate-sealed-keys`, `Security Scan`, `In-repo packages resolve from source` — and `governance/required-checks.json`'s `repos.FuzeFront.required_now` mirrors it exactly. So of the four gates this section used to name as "the production guard", only `gate-ds-conformance` can actually stop anything. `gate-frames-first`, `gate-authz`, `gate-identifier`, `gate-toolchain`, `gate-frames-schema` and `gate-claims` run and report, but auto-merge does not wait on them: **a PR can merge with any of them red.** Treat a red non-required gate as a defect to fix, not as something CI will catch for you. Widening the set is `governance/required-status-checks.json` (the desired list, 40 contexts) plus `docs/runbooks/widen-required-checks.md`, and it needs admin rights this repo's CI does not hold — owner `@izzywdev`.
 
-**The ruleset, measured, because this section is easy to misread as CODEOWNERS-gated.** `master` has no classic branch protection (that API 404s); it is governed by a ruleset whose `pull_request` rule reads `required_approving_review_count: 0` and `require_code_owner_review: false` (`gh api repos/izzywdev/FuzeFront/rules/branches/master`). So no approval is required here at all — `.github/CODEOWNERS`' catch-all does not gate merges on this repo, and a PR can merge with only CI green. **FuzeSDLC is different** (`count: 1`, `require_code_owner_review: true`), so do not carry an assumption from one repo to the other. **And no approval mechanism withholds a merge here either — the required contexts are the only thing that can.** `fuze-code-review` declining to self-approve a CI/governance PR is *not* a merge blocker: its own workflow header states that the "Human review required" wording "is therefore informational: it withholds THIS job's own approval … it does not hold the merge", `scripts/fuze_code_review_verdict.py` PASSES the check on a sensitive-path downgrade (keying on the model verdict, since keying on the downgrade "would deadlock every governance PR"), and `auto-merge.yml` supplies its own approval for every `auto-merge`-labelled PR without excluding those paths. An earlier revision of this line named that withheld approval as the real blocker; it is not one, and believing otherwise sends you looking for a human who is not needed. (The verdict script's own header still calls the check "(now REQUIRED)" while no review context is in the required set — that file is FuzeSDLC-managed, so the correction belongs upstream, not here.)
+**The ruleset, measured, because this section is easy to misread as CODEOWNERS-gated.** `master` has no classic branch protection (that API 404s); it is governed by a ruleset whose `pull_request` rule reads `required_approving_review_count: 0` and `require_code_owner_review: false` (`gh api repos/FuzeOne/FuzeFront/rules/branches/master`). So no approval is required here at all — `.github/CODEOWNERS`' catch-all does not gate merges on this repo, and a PR can merge with only CI green. **FuzeSDLC is different** (`count: 1`, `require_code_owner_review: true`), so do not carry an assumption from one repo to the other. **And no approval mechanism withholds a merge here either — the required contexts are the only thing that can.** `fuze-code-review` declining to self-approve a CI/governance PR is *not* a merge blocker: its own workflow header states that the "Human review required" wording "is therefore informational: it withholds THIS job's own approval … it does not hold the merge", `scripts/fuze_code_review_verdict.py` PASSES the check on a sensitive-path downgrade (keying on the model verdict, since keying on the downgrade "would deadlock every governance PR"), and `auto-merge.yml` supplies its own approval for every `auto-merge`-labelled PR without excluding those paths. An earlier revision of this line named that withheld approval as the real blocker; it is not one, and believing otherwise sends you looking for a human who is not needed. (The verdict script's own header still calls the check "(now REQUIRED)" while no review context is in the required set — that file is FuzeSDLC-managed, so the correction belongs upstream, not here.)
 
 `claude-auto-pr.yml` (workflow name: *Stranded-branch detector*) detects a branch that has commits but no PR and **fails loudly** so the work gets salvaged rather than silently reaped by `governance-nightly` a week later.
 
@@ -401,6 +402,60 @@ The narrow, honest exceptions, and they must be *stated* rather than assumed:
 
 Everything else gets fixed. A finding without a fix or one of those three
 statements attached is unfinished work, not a deliverable.
+
+### "I couldn't read it" is not one of the three exceptions — delegate the exhaustive path
+
+**A blocked route is a reason to take another route, not a reason to report the
+block.** The first exception above is *"you genuinely cannot"* — and it is only
+genuine once the paths that do not need what you lack have been tried and have
+also failed. An unscoped token, a blocked host, a refused API: each closes ONE
+route. None of them closes the question.
+
+So when the main thread hits a wall, it does not stop and it does not grind:
+**it spawns an agent to pursue the exhaustive path in the background and carries
+on.** The main session stays on the relaxed path — the work that is not blocked
+— while the agent drills: a different API surface, the SARIF the scanners
+already upload, running the scanner locally with the CI-pinned version, a
+read-only workflow dispatched where the job token holds the scope, or scraping
+an authenticated page with a real browser. Report which routes closed and why;
+never offer an estimate in place of a measurement, and never let "the API said
+403" stand as the answer.
+
+This rule exists because the opposite happened here, and the cost was measured.
+A session reported `/code-scanning/alerts` as 403 and stopped at a partial
+inventory. An agent given the same question and told not to stop found, in one
+pass (measured 2026-12-08 — the counts below are a point-in-time record of that
+run, like the frozen records under `docs/`, not live governance numbers; re-run
+the scanners before quoting any of them):
+
+- A **CRITICAL** live exposure the alert triage had not reached at all —
+  `ENV DB_PASSWORD` and `ENV JWT_SECRET` with literal values baked into
+  `backend/Dockerfile`, in a public repo. Worse than a leak: an `ENV` default
+  means the variable is never *absent*, so a missing secret failed **open** on
+  a publicly-known key instead of refusing to start.
+- The reason nothing caught it: **no Trivy invocation in this repo enables the
+  misconfig scanner**, so 336 Dockerfile/Helm/K8s/Terraform findings are never
+  computed and never reach the Security tab — while `gate-dependency-scan` is
+  green and required, and therefore reads as covered.
+- That a claim repeated in three code comments — that CodeQL only accepts a
+  constant-match `replace()` as a log-injection barrier — is **false**. An
+  8-variant experiment showed `JSON.stringify` is the only barrier the query
+  accepts, which cleared 23 findings; the same form is independently stronger,
+  letting 0 of 9 control-character payloads through where the old one let 6.
+- That 121 Trivy rows are **18 package upgrades**, every one with a published
+  fix, and that dependency CVEs reach the Security tab through Trivy's SARIF
+  even though Dependabot is disabled.
+
+Two further rules follow from that list, both learned the hard way:
+
+- **Never hand a subagent your own dead end as a conclusion.** The brief for
+  that agent said the sanitiser class was unfixable and told it not to retry —
+  advice that was wrong, and that a less stubborn agent would have obeyed. Give
+  an agent the evidence and the measurements; let it re-derive the verdict.
+- **A green required check is not coverage.** Confirm what a scanner actually
+  computes, not that its job succeeded. `gate-dependency-scan` passing says
+  nothing about misconfigurations it never scanned, exactly as a vacuous
+  gitleaks config and a `gate-authz` ending in `|| true` said nothing before it.
 
 ## Session archive — spawn the hand-offs, show the links, archive
 

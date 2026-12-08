@@ -52,14 +52,17 @@ const UPSTREAM_TIMEOUT_MS = parseInt(
  */
 function safeForLog(value: unknown): string {
   return (
-    String(value)
-      // CR/LF first, as two single-character global replaces: CodeQL's
-      // js/log-injection barrier only matches a global replace whose pattern
-      // has a constant matched string, so the character-class sweep below —
-      // which does strip these same characters — is not recognized on its own.
-      .replace(/\r/g, ' ')
-      .replace(/\n/g, ' ')
-      // Remaining control characters -> no forged log lines.
+    // JSON.stringify, NOT a chain of replace() calls. The comment that used to
+    // sit here claimed js/log-injection's barrier "only matches a global replace
+    // whose pattern has a constant matched string" — that was measured against
+    // CodeQL 2.27.3 and is false: the two constant-match replaces below were
+    // still flagged. JSON.stringify is the only accepted barrier, it holds
+    // through a helper function and through the later transforms applied to its
+    // result, and it escapes CR, LF, tab and every other C0 control character
+    // rather than just CR/LF. See `oneLine` in backend/src/middleware/auth.ts.
+    JSON.stringify(String(value))
+      .slice(1, -1)
+      // Unicode separators JSON.stringify leaves intact.
       .replace(/\p{Cc}/gu, ' ')
       // Format specifiers -> printed literally instead of consumed by console.
       .replace(/%/g, '%%')

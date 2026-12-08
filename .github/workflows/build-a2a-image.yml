@@ -1,11 +1,11 @@
 name: Build FuzeFront A2A image
 
-# Builds and publishes ghcr.io/izzywdev/fuzefront-a2a — the product-specific
+# Builds and publishes ghcr.io/fuzeone/fuzefront-a2a — the product-specific
 # A2A image that bakes in a pre-generated agent-card.json so the pod needs no
 # GitHub access at startup (no init container, no git token).
 #
 # Topology reference:
-#   izzywdev/FuzeAgent docs/a2a/per-product-pod.md
+#   FuzeOne/FuzeAgent docs/a2a/per-product-pod.md
 #   build/a2a/Dockerfile  — extends ghcr.io/izzywdev/fuze-a2a + COPY card
 
 on:
@@ -56,13 +56,21 @@ jobs:
         run: |
           mkdir /tmp/fuzeagent-gen
           git -C /tmp/fuzeagent-gen init
-          git -C /tmp/fuzeagent-gen remote add origin https://github.com/izzywdev/FuzeAgent.git
+          git -C /tmp/fuzeagent-gen remote add origin https://github.com/FuzeOne/FuzeAgent.git
           git -C /tmp/fuzeagent-gen sparse-checkout init
           git -C /tmp/fuzeagent-gen sparse-checkout set \
             agent-templates/a2a agent-templates/contracts/a2a/v1
           git -C /tmp/fuzeagent-gen fetch --depth 1 origin \
             3f342219d448db3dd78d5c3a56d1cba6c2f4fc35
           git -C /tmp/fuzeagent-gen checkout FETCH_HEAD
+
+      - name: Set up Python 3.12
+        # requirements.txt hash-locks compiled wheels for cp312/cp313 only.
+        # ubuntu-latest's default python moved to 3.14, which resolves a cp314
+        # pydantic-core wheel with no matching hash and fails --require-hashes.
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: '3.12'
 
       - name: Install card-generator dependencies
         # Pin all transitive deps with hashes so a compromised PyPI package
@@ -164,16 +172,16 @@ jobs:
           build-args: BASE_IMAGE=${{ steps.base.outputs.image }}
           push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
           tags: |
-            ghcr.io/izzywdev/fuzefront-a2a:${{ steps.tag.outputs.sha }}
-            ghcr.io/izzywdev/fuzefront-a2a:latest
-            ${{ inputs.tag && format('ghcr.io/izzywdev/fuzefront-a2a:{0}', inputs.tag) || '' }}
+            ghcr.io/fuzeone/fuzefront-a2a:${{ steps.tag.outputs.sha }}
+            ghcr.io/fuzeone/fuzefront-a2a:latest
+            ${{ inputs.tag && format('ghcr.io/fuzeone/fuzefront-a2a:{0}', inputs.tag) || '' }}
           cache-from: type=gha,scope=fuzefront-a2a
           cache-to: type=gha,mode=max,scope=fuzefront-a2a
 
       - name: Report
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         run: |
-          echo "::notice::Published ghcr.io/izzywdev/fuzefront-a2a:${{ steps.tag.outputs.sha }}"
+          echo "::notice::Published ghcr.io/fuzeone/fuzefront-a2a:${{ steps.tag.outputs.sha }}"
           echo "## A2A image published" >> "$GITHUB_STEP_SUMMARY"
           echo "- Tag: \`${{ steps.tag.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Base: \`${{ steps.base.outputs.image }}\`" >> "$GITHUB_STEP_SUMMARY"
@@ -229,10 +237,11 @@ jobs:
               'deploy/helm/fuzefront/values-prod.yaml',
           ]:
               content = open(path).read()
-              # Subsequent runs: bump the fuzefront-a2a tag in place.
+              # Subsequent runs: bump the fuzefront-a2a tag in place. Accepts the
+              # pre-org-move owner and rewrites it to fuzeone in the same edit.
               updated = re.sub(
-                  r'(repository: ghcr\.io/izzywdev/fuzefront-a2a\n(?:[ \t]*#[^\n]*\n)*[ \t]+tag: )"[^"]*"',
-                  f'\\g<1>"{sha}"',
+                  r'repository: ghcr\.io/(?:izzywdev|fuzeone)/fuzefront-a2a(\n(?:[ \t]*#[^\n]*\n)*[ \t]+tag: )"[^"]*"',
+                  f'repository: ghcr.io/fuzeone/fuzefront-a2a\\g<1>"{sha}"',
                   content,
               )
               first_run = updated == content
@@ -242,7 +251,7 @@ jobs:
                   # Migrate the repository field to fuzefront-a2a and pin the tag.
                   updated = re.sub(
                       r'repository: ghcr\.io/izzywdev/fuze-a2a(\n(?:[ \t]*#[^\n]*\n)*[ \t]+tag: )"[^"]*"',
-                      f'repository: ghcr.io/izzywdev/fuzefront-a2a\\g<1>"{sha}"',
+                      f'repository: ghcr.io/fuzeone/fuzefront-a2a\\g<1>"{sha}"',
                       content,
                   )
               if updated == content:
@@ -257,7 +266,7 @@ jobs:
                   prev = updated
                   updated = re.sub(
                       r'[ \t]+# Interim \(feat/a2a-static-card\)[^\n]*\n(?:[ \t]+#[^\n]*\n)*'
-                      r'[ \t]+repo: izzywdev/FuzeFront\n[ \t]+ref: master\n',
+                      r'[ \t]+repo: FuzeOne/FuzeFront\n[ \t]+ref: master\n',
                       '',
                       updated,
                   )
@@ -293,26 +302,27 @@ jobs:
                       print(f'::warning::first-run migration: interim comment block regex did not match in {path} — comment not updated, functionally harmless')
               open(path, 'w').write(updated)
 
-          # On first run, also update governance/a2a-policy.json to track the
-          # product-specific image.  gate_a2a.py check I1 compares values-prod.yaml
-          # image.repository against the policy's expected repository — if they
-          # diverge after the fuze-a2a → fuzefront-a2a switch the tag-update PR
-          # would fail the gate.  Update the policy atomically with the values file.
-          if first_run:
-              policy_path = 'governance/a2a-policy.json'
-              policy_content = open(policy_path).read()
-              policy_updated = re.sub(
-                  r'"repository": "ghcr\.io/izzywdev/fuze-a2a"',
-                  '"repository": "ghcr.io/izzywdev/fuzefront-a2a"',
-                  policy_content,
-                  count=1,
-              )
-              if policy_updated != policy_content:
-                  open(policy_path, 'w').write(policy_updated)
-                  print(f'Updated {policy_path}: image.repository → ghcr.io/izzywdev/fuzefront-a2a')
-              else:
-                  print(f'::warning::first-run migration: a2a-policy.json regex did not match — '
-                        f'gate_a2a.py I1 will fail on the tag-update PR; a2a-maintainer will fix it')
+          # Keep governance/a2a-policy.json tracking the image values-prod.yaml
+          # declares: gate_a2a.py check I1 compares the two, so a tag-bump PR that
+          # moves one without the other fails the gate. Runs on every bump, not
+          # just the first, because the izzywdev -> FuzeOne org move rewrites the
+          # repository on the next bump as well as the fuze-a2a -> fuzefront-a2a
+          # first-run switch.
+          policy_path = 'governance/a2a-policy.json'
+          target = 'ghcr.io/fuzeone/fuzefront-a2a'
+          policy_content = open(policy_path).read()
+          policy_updated = re.sub(
+              r'"repository": "ghcr\.io/(?:izzywdev|fuzeone)/fuze(?:front)?-a2a"',
+              f'"repository": "{target}"',
+              policy_content,
+              count=1,
+          )
+          if policy_updated != policy_content:
+              open(policy_path, 'w').write(policy_updated)
+              print(f'Updated {policy_path}: image.repository -> {target}')
+          elif f'"repository": "{target}"' not in policy_content:
+              print(f'::warning::a2a-policy.json repository regex did not match — '
+                    f'gate_a2a.py I1 will fail on the tag-update PR; a2a-maintainer will fix it')
           PYEOF
 
       - name: Open tag-bump PR
@@ -344,7 +354,7 @@ jobs:
             --title "chore(a2a): pin fuzefront-a2a image to ${NEW_SHA}" \
             --body "Auto-update from \`build-a2a-image.yml\` after the product A2A image was built and published to GHCR.
 
-          Image: \`ghcr.io/izzywdev/fuzefront-a2a:${NEW_SHA}\`
+          Image: \`ghcr.io/fuzeone/fuzefront-a2a:${NEW_SHA}\`
           Built from commit: \`${GITHUB_SHA}\`
 
           Updates:

@@ -32,7 +32,9 @@ const FRONTEND_BASE = (process.env.FRONTEND_URL || 'http://fuzefront.dev.local')
 // user/portal id) is passed through this before being logged, even where
 // it's already been validated/looked up, as defense in depth against
 // CodeQL's conservative taint tracking.
-const oneLine = (v: unknown) => String(v).replace(/[\r\n]+/g, ' ')
+// JSON.stringify: the only barrier js/log-injection accepts, and it escapes all
+// control characters. See the note on `oneLine` in backend/src/middleware/auth.ts.
+const oneLine = (v: unknown) => JSON.stringify(String(v)).slice(1, -1)
 
 const CODE_TTL_MS = 60_000
 interface PendingCode { token: string; sessionId: string; expiresAt: number }
@@ -987,7 +989,18 @@ router.get('/oidc/callback', async (req, res) => {
   try {
     if (error) {
       const errorDesc = (req.query.error_description as string) || ''
-      console.log(`❌ [${requestId}] OIDC error:`, error, errorDesc || '(no description)')
+      // Constant format string + escaped args. `error` and `error_description`
+      // are read straight off the query string, and query values ARE
+      // percent-decoded, so `?error_description=%0A...` arrives as a real
+      // newline and could forge whole log records (js/log-injection). The
+      // template literal this replaces also put request-derived text into
+      // console.log's format-string position.
+      console.log(
+        '❌ [%s] OIDC error: %s %s',
+        oneLine(requestId),
+        oneLine(error),
+        oneLine(errorDesc || '(no description)')
+      )
       return res.redirect(
         `${FRONTEND_BASE}/?error=oidc_error&message=${encodeURIComponent(error as string)}${errorDesc ? `&desc=${encodeURIComponent(errorDesc)}` : ''}`
       )
@@ -1063,7 +1076,13 @@ router.get('/oidc/callback', async (req, res) => {
     res.redirect(`${FRONTEND_BASE}/?code=${exchangeCode}`)
 
   } catch (error) {
-    console.error(`❌ [${requestId}] OIDC callback error:`, error)
+    // Constant format string + escaped arg: a caught error's message can embed
+    // request-derived text, so it is a log-injection sink like any other.
+    console.error(
+      '❌ [%s] OIDC callback error: %s',
+      oneLine(requestId),
+      oneLine(error instanceof Error ? error.message : String(error))
+    )
     res.redirect(`${FRONTEND_BASE}/?error=authentication_failed`)
   }
 })

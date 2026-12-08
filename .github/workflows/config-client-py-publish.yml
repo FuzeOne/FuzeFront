@@ -12,8 +12,8 @@ name: Publish fuzefront-config-client (Python)
 # GITHUB_TOKEN that serves npm.pkg.github.com).
 #
 # Consumers install either:
-#   pip install https://github.com/izzywdev/FuzeFront/releases/download/config-client-py-vX.Y.Z/fuzefront_config_client-X.Y.Z-py3-none-any.whl
-#   pip install "git+https://github.com/izzywdev/FuzeFront.git@config-client-py-vX.Y.Z#subdirectory=packages/config-client-py"
+#   pip install https://github.com/FuzeOne/FuzeFront/releases/download/config-client-py-vX.Y.Z/fuzefront_config_client-X.Y.Z-py3-none-any.whl
+#   pip install "git+https://github.com/FuzeOne/FuzeFront.git@config-client-py-vX.Y.Z#subdirectory=packages/config-client-py"
 # The first is preferred -- it is a pinned immutable artifact and needs no git.
 
 on:

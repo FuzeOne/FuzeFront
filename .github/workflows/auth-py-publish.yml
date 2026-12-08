@@ -6,7 +6,7 @@ name: Publish fuzefront-auth (Python)
 # and not a registry).
 #
 # Consumers install:
-#   pip install https://github.com/izzywdev/FuzeFront/releases/download/auth-py-vX.Y.Z/fuzefront_auth-X.Y.Z-py3-none-any.whl
+#   pip install https://github.com/FuzeOne/FuzeFront/releases/download/auth-py-vX.Y.Z/fuzefront_auth-X.Y.Z-py3-none-any.whl
 
 on:
   push:
