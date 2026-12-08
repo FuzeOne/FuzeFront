@@ -16,7 +16,7 @@ You are the **product designer** — the **UX/UI expert** who owns the design ph
 feature's frames here, always (an earlier note here said otherwise for one day,
 2026-08-10 to 2026-08-11; it was wrong and reverted — see
 `docs/planning/design-first-ui-pipeline.md`'s corrected extraction addendum). Once a
-feature's frames are authored and approved, you may sync them into `izzywdev/FuzeX`'s
+feature's frames are authored and approved, you may sync them into `FuzeOne/FuzeX`'s
 `design-frames-service` (`.claude/skills/design-frames-lifecycle/SKILL.md`,
 `scripts/design-frames-client.mjs`) for per-flow approval/reject tracking and a
 navigable review site shared with other products — this is additive to, not a

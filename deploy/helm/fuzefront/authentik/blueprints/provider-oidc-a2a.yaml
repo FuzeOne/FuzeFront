@@ -1,9 +1,9 @@
 # Authentik Blueprint — A2A (agent-to-agent) machine-identity providers
 #
-# WHY THIS FILE EXISTS (izzywdev/FuzeInfra#981):
+# WHY THIS FILE EXISTS (FuzeOne/FuzeInfra#981):
 # A2A callers authenticate to a callee with a stateless JWT: the callee checks
 # `iss`, checks `aud`, then reads a `repo` claim and matches it against its own
-# `providesTo` allowlist (izzywdev/FuzeAgent agent-templates/contracts/a2a/v1/
+# `providesTo` allowlist (FuzeOne/FuzeAgent agent-templates/contracts/a2a/v1/
 # authz.md §2). Until now NOTHING in prod Authentik issued such a token: the
 # only path that created these providers was the IN-CLUSTER imperative CLI
 # `backend/src/authentik/register-a2a-cli.ts` (→ provision-a2a-clients.ts),
@@ -34,7 +34,7 @@
 # caller repo share ONE issuer (`<authentik-url>/application/o/`); the per-caller
 # distinction is carried entirely by the `repo` CLAIM, never by the issuer. This
 # matches provision-a2a-clients.ts. The callee's A2A runtime validates
-# `iss == auth.oidcIssuerUrl` with STRICT equality (izzywdev/FuzeAgent
+# `iss == auth.oidcIssuerUrl` with STRICT equality (FuzeOne/FuzeAgent
 # agent-templates/a2a/runtime.py `_build_verifier` → `verify()`, explicit
 # belt-and-suspenders `claims["iss"] != auth.oidc_issuer_url` check), so the
 # callee's `a2a.auth.oidcIssuerUrl` (values-prod.yaml) MUST be that same global

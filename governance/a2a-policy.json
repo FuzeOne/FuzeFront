@@ -8,13 +8,13 @@
       "owner": "@izzywdev",
       "$comment": "Repos with a2a.enabled=true and zero bundle skills declared on their serving roles, measured on their LIVE default branch 2026-08-23 (FuzeSDLC governance/a2a-policy.json, unmodified list). Claiming a repo's entry means giving its serving role(s) a real skills[] list pointing at a real .claude/skills/<name>/SKILL.md bundle that documents its actual domain behaviour — product/domain authorship, owned by frontend-engineer/backend-engineer per repo, not a2a-maintainer. Removing the last entry is the trigger to set adoption=fail.",
       "knownUnadopted": [
-        "izzywdev/fuzeagent",
-        "izzywdev/fuzebi",
-        "izzywdev/fuzehub",
-        "izzywdev/fuzeplan",
-        "izzywdev/fuzesales",
-        "izzywdev/fuzeservice",
-        "izzywdev/fuzex"
+        "FuzeOne/FuzeAgent",
+        "FuzeOne/FuzeBI",
+        "FuzeOne/FuzeHub",
+        "FuzeOne/FuzePlan",
+        "FuzeOne/FuzeSales",
+        "FuzeOne/FuzeService",
+        "FuzeOne/FuzeX"
       ]
     }
   },

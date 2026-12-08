@@ -1,7 +1,7 @@
 # Authentik Blueprint — FuzeInfra admin-plane OIDC providers
 #
 # Creates the OIDC providers + Applications that let the FuzeInfra admin plane
-# (izzywdev/FuzeInfra) authenticate against Authentik instead of each service
+# (FuzeOne/FuzeInfra) authenticate against Authentik instead of each service
 # carrying its own local password:
 #
 #   cloudflare-access  the Cloudflare Access wall on *.prod.fuzefront.com.
@@ -142,7 +142,7 @@ entries:
 
   # ── Provider: Cloudflare Access ──────────────────────────────────────────────
   # Consumed by cloudflare_zero_trust_access_identity_provider.authentik in
-  # izzywdev/FuzeInfra (terraform/contabo/cloudflare.tf). The redirect URI is
+  # FuzeOne/FuzeInfra (terraform/contabo/cloudflare.tf). The redirect URI is
   # fixed by Cloudflare and derives from the Zero Trust team domain
   # (fuzefront.cloudflareaccess.com) — it is NOT free-form.
   - model: authentik_providers_oauth2.oauth2provider
@@ -420,7 +420,7 @@ entries:
 
   # ── Provider: Airflow ────────────────────────────────────────────────────────
   # Consumed by the Airflow WEBSERVER only (Flask-AppBuilder AUTH_OAUTH), gated
-  # behind airflow.oidc.enabled in izzywdev/FuzeInfra's values-contabo.yaml.
+  # behind airflow.oidc.enabled in FuzeOne/FuzeInfra's values-contabo.yaml.
   # Flower has no generic OIDC handler and is not covered.
   #
   # NOTE ON VERIFIABILITY: at the time this entry was added, FuzeInfra runs
@@ -498,7 +498,7 @@ entries:
 
   # ── Provider: LiteLLM ────────────────────────────────────────────────────────
   # Consumed by the LiteLLM admin UI (its "generic" OIDC provider), gated behind
-  # sso.enabled in izzywdev/FuzeInfra's helm/litellm/values-contabo.yaml.
+  # sso.enabled in FuzeOne/FuzeInfra's helm/litellm/values-contabo.yaml.
   #
   # WHY THIS ONE MATTERS MOST: litellm.prod.fuzefront.com serves the API and the
   # console on a single port with no path split, and the console's only identity

@@ -26,7 +26,7 @@ registry, so a signed Release asset is the private-by-default artifact
 store the family already authenticates against:
 
 ```bash
-pip install https://github.com/izzywdev/FuzeFront/releases/download/config-client-py-v1.0.0/fuzefront_config_client-1.0.0-py3-none-any.whl
+pip install https://github.com/FuzeOne/FuzeFront/releases/download/config-client-py-v1.0.0/fuzefront_config_client-1.0.0-py3-none-any.whl
 ```
 
 ## Use

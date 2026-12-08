@@ -107,7 +107,7 @@ for (const spec of slugs) {
   //
   // This second form is not a convenience — omitting it made the probe LIE. A
   // slug and its serve path are independent (CLAUDE.md, quoted above), and
-  // fuzekeys is the live proof: izzywdev/FuzeKeys registration/manifest.json
+  // fuzekeys is the live proof: FuzeOne/FuzeKeys registration/manifest.json
   // declares "slug": "keys" with remoteEntry "/apps/fuzekeys/remoteEntry.js".
   // The first version of this probe tried only /apps/keys/... , got a 404 that
   // was CORRECT — nothing is supposed to be there — and reported fuzekeys as

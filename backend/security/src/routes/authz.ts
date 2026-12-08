@@ -9,7 +9,7 @@
  * every route requires a valid caller identity, and decision endpoints deny on
  * any provider error (the provider itself returns `false`, never throws-allow).
  *
- * ## Machine (S2S) callers — izzywdev/FuzeFront#836 follow-up
+ * ## Machine (S2S) callers — FuzeOne/FuzeFront#836 follow-up
  *
  * `caller()` accepts EITHER a FuzeFront human session token (verified via the
  * `IdentityProvider`) OR a machine `client_credentials` token (verified via

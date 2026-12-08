@@ -3515,7 +3515,7 @@ export function demoPortfolio(): Partial<Portfolio> {
         id: repositoryId,
         owner: 'izzywdev',
         name: 'FuzeFront',
-        canonicalUrl: 'https://github.com/izzywdev/FuzeFront',
+        canonicalUrl: 'https://github.com/FuzeOne/FuzeFront',
         defaultBranch: 'master',
         kind: 'mixed',
         enabled: true,

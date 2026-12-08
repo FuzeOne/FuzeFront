@@ -2,11 +2,11 @@
 {{/*
 FuzeFront's OWN per-product A2A pod.
 
-Runs the shared @fuzeagent/a2a runtime image (published by izzywdev/FuzeAgent's
+Runs the shared @fuzeagent/a2a runtime image (published by FuzeOne/FuzeAgent's
 own CI — this chart never builds it), configured at runtime, via the mounted
 values.json, to serve exactly one tenant: this repo's `app-shell-platform`
 role. See docs/a2a/README.md for the investigation that produced this shape
-and izzywdev/FuzeAgent's docs/a2a/per-product-pod.md for the canonical recipe
+and FuzeOne/FuzeAgent's docs/a2a/per-product-pod.md for the canonical recipe
 this template transcribes — do not re-derive it.
 
 `.Values.a2a.inClusterUrl` MUST equal what the Service below resolves to
@@ -58,7 +58,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       # Matches the image's non-root USER 10001 (agent-templates/a2a/Dockerfile
-      # in izzywdev/FuzeAgent).
+      # in FuzeOne/FuzeAgent).
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

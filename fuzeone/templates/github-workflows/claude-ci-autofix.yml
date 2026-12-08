@@ -3,9 +3,9 @@
 # Requires repo secret: ANTHROPIC_API_KEY (inherited).
 #
 # SELF-CONTAINED (inlined), not a `uses:` call into izzywdev/AITools. AITools is being
-# retired (izzywdev/FuzeSDLC governance/reusable-workflows.md); this template is now
+# retired (FuzeOne/FuzeSDLC governance/reusable-workflows.md); this template is now
 # the last thing generating a live reference to it, so the logic is inlined here
-# instead of pointed at izzywdev/FuzeSDLC's own reusable-claude-ci-autofix.yml —
+# instead of pointed at FuzeOne/FuzeSDLC's own reusable-claude-ci-autofix.yml —
 # that one depends on `./.github/actions/fuze-code-action`, a composite action this
 # scaffolding system does not vendor into a new product's repo, which would leave a
 # freshly-bootstrapped product's copy of this workflow broken at the first CI
@@ -13,7 +13,7 @@
 # copy did, keeps this template genuinely self-contained.
 #
 # Also carries forward a fix already landed everywhere else this workflow exists
-# (izzywdev/FuzeSDLC#29 / FuzeFront#159): `pull_requests[0]` as a truthiness GATE
+# (FuzeOne/FuzeSDLC#29 / FuzeFront#159): `pull_requests[0]` as a truthiness GATE
 # silently drops every dispatch-triggered run, since `workflow_run.pull_requests` is
 # an empty array outside a pull_request-headed run. Not gated on here; `pr_number`
 # below tolerates an absent PR via `|| ''` instead.
@@ -36,7 +36,7 @@ jobs:
     # checked-out ref MUST therefore be trusted code, never a fork's.
     #
     # Two controls, both required, neither sufficient alone — the same pair as
-    # izzywdev/FuzeSDLC's fuze-ci-autofix.yml:
+    # FuzeOne/FuzeSDLC's fuze-ci-autofix.yml:
     #   1. The checkout below pins `repository: ${{ github.repository }}` — the BASE
     #      repo, never `workflow_run.head_repository`. A fork's commits are not
     #      reachable there, so fork code cannot be fetched even if this job fires.
@@ -84,7 +84,7 @@ jobs:
         uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
         env:
           # Passed through env, NOT interpolated into the script body — see the
-          # matching note in izzywdev/FuzeSDLC's fuze-ci-autofix.yml (FuzeSDLC#98
+          # matching note in FuzeOne/FuzeSDLC's fuze-ci-autofix.yml (FuzeSDLC#98
           # class of fix): `${{ ... }}` substitutes as raw text before the JS is
           # parsed, so an input carrying a quote would escape the string literal.
           RUN_ID: ${{ github.event.workflow_run.id }}

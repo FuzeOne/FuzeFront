@@ -362,7 +362,7 @@ equivalent and relies on the runtime boundary plus the gate, so Python services 
 > Packages — add the `.npmrc` scoped registry block from §2 above and install
 > normally. The Python wheel (`fuzefront-identity`) publishes on `identity-py-v*`
 > tags and is available as a GitHub Release asset. To install from a Release:
-> `pip install https://github.com/izzywdev/FuzeFront/releases/download/identity-py-v1.0.0/fuzefront_identity-1.0.0-py3-none-any.whl`.
+> `pip install https://github.com/FuzeOne/FuzeFront/releases/download/identity-py-v1.0.0/fuzefront_identity-1.0.0-py3-none-any.whl`.
 
 ---
 

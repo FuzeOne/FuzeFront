@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/izzywdev/FuzeFront/design/frames/_template/manifest.schema.json",
+  "$id": "https://github.com/FuzeOne/FuzeFront/design/frames/_template/manifest.schema.json",
   "title": "Design frames manifest",
   "description": "The approval + build contract for one feature's design frames (design/frames/<feature>/manifest.json). Approving these frames approves BOTH the visual model and the build inventory (flows / components / packages), so an implementation cannot quietly invent a different architecture. NOTE: `additionalProperties` is deliberately permissive at every level — the 12 manifests on master carry feature-specific extras (`epics`, `plan`, `precedent`, `honestDegrade`, `commissionedByApproval`, `designSystemAdditions`, `missingDesignSystemPrimitives`, …). This schema pins the load-bearing shape that stamping, approval and QA depend on; it does not forbid a feature from saying more.",
   "type": "object",

@@ -2,7 +2,7 @@
  * register-s2s-cli.ts
  *
  * One-shot CLI to register a platform S2S (service-to-service) machine identity
- * in Authentik — izzywdev/FuzeFront#648. Intended to run IN-CLUSTER (e.g. as a
+ * in Authentik — FuzeOne/FuzeFront#648. Intended to run IN-CLUSTER (e.g. as a
  * Kubernetes Job or `kubectl exec` in the backend pod) where AUTHENTIK_ADMIN_TOKEN
  * + AUTHENTIK_BASE_URL already exist. CLAUDE.md forbids operating prod Authentik
  * from CI / a public host. Mirrors register-a2a-cli.ts's shape.

@@ -160,7 +160,9 @@ jobs:
     #
     # Review credentials are checked below; CODEX_AUTH_JSON alone is sufficient
     # to attempt the isolated subscription reviewer if Anthropic is unavailable.
-    runs-on: fuzefront
+    runs-on:
+      group: high-priority-runner
+      labels: high-priority-runner
     # Flagged by gate-workflow-policy [missing-timeout], for exactly the reason
     # measured here: with no bound, a job whose runner stops responding is only
     # reaped when the pod finally dies, and GitHub reports the opaque "the
