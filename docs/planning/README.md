@@ -45,6 +45,11 @@ FuzePlan workflow scheme (see `../planning/jira-scrum-provisioning.md`). 8 epics
 | [FF-EPIC-15](epics/EPIC-15-reseller-billing-stripe-connect.md) | Reseller billing (Stripe Connect) | TBD | Billing | High | XL |
 | [FF-EPIC-16](epics/EPIC-16-self-service-custom-domains.md) | Self-service custom domains | TBD | Platform / DevOps | Medium | M |
 
+**Architecture of record and current state:** [`multi-tenant-portal-architecture.md`](multi-tenant-portal-architecture.md)
+— vocabulary (org vs portal vs host domain vs identity tenant), resolution, data ownership, the measured
+current-vs-target table and the ordered slice plan. Read it before starting any slice; the story tables
+in the epics below are not kept current.
+
 **Dependency order:** 09 → 10 → {11, 12} → {13, 14} ; 15 depends on 09/10 ; 16 depends on 10 + the
 FuzeInfra wildcard/custom-hostname delegation. All capabilities ship behind default-OFF feature flags.
 
