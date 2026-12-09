@@ -125,4 +125,47 @@ describe('PUT /api/apps/:id — admin app update', () => {
       .send({ name: 'x' })
     expect(res.status).toBe(403)
   })
+
+  it('409s USE_APP_REGISTRY for a manifest-backed row and leaves it untouched', async () => {
+    appRows.push({
+      id: 'app-2',
+      name: 'Registry App',
+      slug: 'regapp',
+      manifest: { slug: 'regapp', name: 'Registry App' },
+      url: 'http://reg.example.com',
+      integration_type: 'iframe',
+      scope_level: 'both',
+      is_active: true,
+    })
+    const res = await request(app)
+      .put('/api/apps/app-2')
+      .set('x-test-user', ADMIN)
+      .send({ name: 'Renamed' })
+    expect(res.status).toBe(409)
+    expect(res.body.code).toBe('USE_APP_REGISTRY')
+    expect(res.body.slug).toBe('regapp')
+    expect(appRows[1].name).toBe('Registry App')
+  })
+
+  it('accepts a governance-only patch on a manifest-backed row (#1682 placement is DB-authoritative)', async () => {
+    appRows.push({
+      id: 'app-3',
+      name: 'Registry App 3',
+      slug: 'regapp3',
+      manifest: { slug: 'regapp3', name: 'Registry App 3' },
+      url: 'http://reg3.example.com',
+      integration_type: 'iframe',
+      scope_level: 'both',
+      is_active: true,
+    })
+    const res = await request(app)
+      .put('/api/apps/app-3')
+      .set('x-test-user', ADMIN)
+      .send({ scopeLevel: 'personal', systemApp: true })
+    expect(res.status).toBe(200)
+    const row = appRows.find((r: any) => r.id === 'app-3')
+    expect(row.scope_level).toBe('personal')
+    expect(row.system_app).toBe(true)
+    expect(row.name).toBe('Registry App 3')
+  })
 })
