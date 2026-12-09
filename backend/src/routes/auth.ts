@@ -1,6 +1,6 @@
 import crypto from 'crypto'
 import express from 'express'
-import rateLimit from 'express-rate-limit'
+import rateLimit, { MemoryStore } from 'express-rate-limit'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { v4 as uuidv4 } from 'uuid'
@@ -384,7 +384,13 @@ function selfHealProvisioningOnLogin(userId: string): void {
 // (CodeQL js/missing-rate-limiting). Same policy as passwordLoginRateLimiter
 // on /oidc/password: only rejected credentials (401) count against the budget,
 // so a successful sign-in is never throttled.
+const localLoginRateLimitStore = new MemoryStore()
+/** Test hook: clear the local-login failure budget (production limit unchanged). */
+export function resetLocalLoginRateLimit(): void {
+  localLoginRateLimitStore.resetAll()
+}
 const localLoginRateLimiter = rateLimit({
+  store: localLoginRateLimitStore,
   windowMs: 5 * 60_000,
   limit: 10,
   skipSuccessfulRequests: true,

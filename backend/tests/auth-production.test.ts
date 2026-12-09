@@ -2,7 +2,7 @@ import request from 'supertest'
 import express from 'express'
 import cors from 'cors'
 import jwt from 'jsonwebtoken'
-import authRoutes from '../src/routes/auth'
+import authRoutes, { resetLocalLoginRateLimit } from '../src/routes/auth'
 import { initializeDatabase, db } from '../src/config/database'
 import { toUuid } from '@izzywdev/fuzefront-identity'
 
@@ -264,6 +264,8 @@ describe('Authentication - Real Postgres Integration Tests', () => {
 
   describe('Concurrency and Performance', () => {
     it('should handle multiple concurrent login requests', async () => {
+      // Earlier tests spend part of the shared 401 budget; start this batch clean.
+      resetLocalLoginRateLimit()
       const requests = Array(10)
         .fill(null)
         .map(() =>
