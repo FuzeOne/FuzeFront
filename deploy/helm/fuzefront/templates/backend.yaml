@@ -119,8 +119,19 @@ spec:
             # Human root administrators (backend/src/services/rootOrgAdmin.ts).
             # Each email must have a blueprint-pre-created Authentik account —
             # see the TRUST ANCHOR note there.
+            - name: ROOT_OWNER_EMAIL
+              value: {{ required "rootOwner.email must be set (root platform org owner)" .Values.rootOwner.email | quote }}
             - name: PLATFORM_ROOT_ADMIN_EMAILS
               value: {{ join "," .Values.rootAdmins.emails | quote }}
+            # The host trusts a CUSTOM ROOT_OWNER_EMAIL only when signup proves
+            # mailbox ownership (rootOrgAdmin.mailboxProofEnforced). Mirror the
+            # security pod's verification settings exactly so the two agree.
+            {{- if .Values.emailService.enabled }}
+            - name: EMAIL_SERVICE_URL
+              value: "http://fuzefront-email-service:{{ .Values.emailService.port }}"
+            {{- end }}
+            - name: REQUIRE_EMAIL_VERIFICATION
+              value: {{ .Values.securityService.requireEmailVerification | quote }}
             # Kafka brokers for publishing identity/email events (Plan B/C).
             # Empty => publisher is a logging no-op; provisioning still self-heals.
             - name: KAFKA_BROKERS

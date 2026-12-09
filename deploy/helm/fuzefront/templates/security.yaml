@@ -64,6 +64,8 @@ spec:
               value: "true"
             - name: PORT
               value: {{ .Values.securityService.port | quote }}
+            - name: ROOT_OWNER_EMAIL
+              value: {{ required "rootOwner.email must be set (root platform org owner)" .Values.rootOwner.email | quote }}
             - name: TRUST_PROXY_HOPS
               value: {{ .Values.securityService.trustProxyHops | quote }}
             - name: DB_HOST

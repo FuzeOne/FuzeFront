@@ -61,6 +61,9 @@ const PLATFORM_REGISTRAR_ID = '00000000-0000-0000-0000-000000000001'
  * ensureRootOrgAdmins), an active `owner` membership on the root org, and — if
  * the registrar still owns it — `organizations.owner_id`.
  *
+ * Only accounts with `users.email_verified = true` are promoted; an unverified
+ * row carrying a configured address is ignored (fail closed).
+ *
  * TRUST ANCHOR — READ BEFORE ADDING AN EMAIL
  * ------------------------------------------
  * Promotion keys on the email of an existing `users` row. Self-signup does not
@@ -86,6 +89,70 @@ export function parseRootAdminEmails(
   ]
 }
 
+/** Not a secret — the repo's CODEOWNER. Overridden by ROOT_OWNER_EMAIL (Helm `rootOwner.email`). */
+export const DEFAULT_ROOT_OWNER_EMAIL = 'izzy.weinberg@gmail.com'
+
+/**
+ * Unset/blank -> the default owner. Set but not an e-mail (typo, unexpanded
+ * variable) fails CLOSED: '' and an error log, never a silent fallback.
+ */
+export function resolveRootOwnerEmail(
+  raw: string | undefined = process.env.ROOT_OWNER_EMAIL
+): string {
+  const v = (raw ?? '').trim().toLowerCase()
+  if (v === '') return DEFAULT_ROOT_OWNER_EMAIL
+  if (v.includes('@')) return v
+  console.error('[rootOrgAdmin] ROOT_OWNER_EMAIL is set but is not an e-mail address — no root owner will adopt the root org')
+  return ''
+}
+
+/**
+ * The effective configured root administrators: the platform owner
+ * (ROOT_OWNER_EMAIL) FIRST — so it is the one that adopts root ownership from
+ * the registrar placeholder — then PLATFORM_ROOT_ADMIN_EMAILS. This is what
+ * makes the owner part of every deployment's bootstrap with no manual step:
+ * boot + the 5-minute interval promote them as soon as their `users` row
+ * exists. The security-service applies the DB half immediately at user
+ * creation (backend/security/src/services/rootOwnerBootstrap.ts).
+ */
+export function resolveRootAdminEmails(
+  rawAdmins: string | undefined = process.env.PLATFORM_ROOT_ADMIN_EMAILS,
+  rawOwner: string | undefined = process.env.ROOT_OWNER_EMAIL
+): string[] {
+  const owner = resolveRootOwnerEmail(rawOwner)
+  // A CUSTOM owner is only trusted when signup proves mailbox ownership; in
+  // degrade mode signup auto-verifies, so whoever registers that address first
+  // would become root. The default owner is pre-reserved by blueprint (see the
+  // TRUST ANCHOR note above). Mirrors security's rootOwnerBootstrap gate.
+  const ownerTrusted = owner === DEFAULT_ROOT_OWNER_EMAIL || mailboxProofEnforced()
+  if (owner && !ownerTrusted) {
+    console.warn(
+      '[rootOrgAdmin] custom ROOT_OWNER_EMAIL ignored while e-mail verification is degraded; set REQUIRE_EMAIL_VERIFICATION=true + EMAIL_SERVICE_URL'
+    )
+  }
+  return [
+    ...new Set(
+      [ownerTrusted ? owner : '', ...parseRootAdminEmails(rawAdmins)].filter(Boolean)
+    ),
+  ]
+}
+
+async function hasMailboxProof(db: Knex, userId: string, email: string): Promise<boolean> {
+  if (!(await db.schema.hasTable('email_verifications'))) return false
+  const row = await db('email_verifications')
+    .where({ user_id: userId, consumed: true })
+    .whereRaw('lower(email) = lower(?)', [email])
+    .first('id')
+  return !!row
+}
+
+export function mailboxProofEnforced(): boolean {
+  return (
+    process.env.REQUIRE_EMAIL_VERIFICATION === 'true' &&
+    !!(process.env.EMAIL_SERVICE_URL && process.env.EMAIL_SERVICE_URL.trim())
+  )
+}
+
 function rolesOf(user: { roles: unknown }): string[] {
   const r = typeof user.roles === 'string' ? JSON.parse(user.roles) : user.roles
   return Array.isArray(r) ? r : []
@@ -98,15 +165,39 @@ function rolesOf(user: { roles: unknown }): string[] {
  */
 export async function promoteConfiguredRootAdmins(
   db: Knex,
-  emails: string[] = parseRootAdminEmails()
+  emails: string[] = parseRootAdminEmails(),
+  ownerEmail: string = resolveRootOwnerEmail()
 ): Promise<string[]> {
   if (emails.length === 0) return []
   const rootOrg = await db('organizations').where({ id: ROOT_ORG_ID }).first()
   if (!rootOrg) return []
 
-  const users = await db('users')
+  // Only VERIFIED e-mails may be promoted (owner adoption AND admin). The
+  // column is added by the security service's migration 012; if it is absent
+  // (backend-only environment) nothing can be verified, so fail closed.
+  if (!(await db.schema.hasColumn('users', 'email_verified'))) {
+    console.warn('[rootOrgAdmin] users.email_verified missing — not promoting any configured root admin')
+    return []
+  }
+  const candidates = await db('users')
     .whereRaw('lower(email) = ANY(?)', [emails])
     .whereNot({ id: PLATFORM_REGISTRAR_ID })
+    .where({ email_verified: true })
+  // A CUSTOM owner also needs a completed (consumed) mailbox challenge on
+  // record: `email_verified` may have been set by an earlier degrade-mode
+  // signup and would otherwise be trusted once verification is switched on.
+  // Mirrors security's rootOwnerBootstrap.hasMailboxProof.
+  const users: any[] = []
+  for (const u of candidates) {
+    const e = String(u.email).toLowerCase()
+    if (ownerEmail && e === ownerEmail && ownerEmail !== DEFAULT_ROOT_OWNER_EMAIL) {
+      if (!(await hasMailboxProof(db, u.id, e))) {
+        console.warn('[rootOrgAdmin] custom root owner %s has no completed e-mail challenge — not promoting', u.id)
+        continue
+      }
+    }
+    users.push(u)
+  }
   // Keep the configured order so "first listed" deterministically owns the org.
   users.sort(
     (a: any, b: any) =>
@@ -138,7 +229,14 @@ export async function promoteConfiguredRootAdmins(
     )
   }
 
-  if (users.length > 0) await adoptRootOrganizationOwner(db, users[0].id)
+  // Admin promotion above is additive for every configured admin, but ONLY the
+  // configured platform owner (ROOT_OWNER_EMAIL) may adopt a registrar/placeholder
+  // owned root. Otherwise an admin who signs in first would take ownership
+  // permanently (a human owner is never displaced afterwards).
+  const owner = ownerEmail
+    ? users.find((u: any) => String(u.email).toLowerCase() === ownerEmail)
+    : undefined
+  if (owner) await adoptRootOrganizationOwner(db, owner.id)
   return users.map((u: any) => u.id)
 }
 
@@ -183,7 +281,7 @@ function getDeps(overrides?: Partial<RootOrgAdminDeps>): RootOrgAdminDeps {
     isEmployeeTriggerEnabled:
       overrides?.isEmployeeTriggerEnabled ??
       (() => isEmployeeConsoleEnabled()),
-    rootAdminEmails: overrides?.rootAdminEmails ?? parseRootAdminEmails(),
+    rootAdminEmails: overrides?.rootAdminEmails ?? resolveRootAdminEmails(),
   }
 }
 

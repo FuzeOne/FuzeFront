@@ -89,17 +89,25 @@ describe('migration 020 — set root owner + backfill memberships (FF-EPIC-17, #
     delete process.env.ROOT_OWNER_EMAIL
   })
 
-  async function insertUser(trx: any, email: string): Promise<string> {
+  async function insertUser(trx: any, email: string, verified = true): Promise<string> {
     const id = uuidv4()
     await trx('users').insert({
       id,
       email,
+      email_verified: verified,
       first_name: 'RootOwner',
       last_name: 'Test',
       roles: JSON.stringify(['user']),
       created_at: new Date(),
       updated_at: new Date(),
     })
+    if (verified) {
+      // A completed (consumed) mailbox challenge — what confirmEmailVerification leaves.
+      await trx('email_verifications').insert({
+        user_id: id, email, token_hash: 't'.repeat(64), code_hash: 'c'.repeat(64),
+        expires_at: new Date(Date.now() + 60_000), consumed: true,
+      })
+    }
     return id
   }
 
@@ -120,6 +128,22 @@ describe('migration 020 — set root owner + backfill memberships (FF-EPIC-17, #
     }
     return false
   }
+
+  it('SECURITY: does not adopt an UNVERIFIED user with the configured owner e-mail', async () => {
+    if (guard()) return
+    const ownerEmail = `root-owner-${uuidv4().slice(0, 8)}@test.local`
+    process.env.ROOT_OWNER_EMAIL = ownerEmail
+    await inRollback(async trx => {
+      const before = await trx('organizations').where({ id: ROOT_ORG_ID }).first()
+      const squatterId = await insertUser(trx, ownerEmail, false)
+      await migration020.up(trx)
+      const after = await trx('organizations').where({ id: ROOT_ORG_ID }).first()
+      expect(after.owner_id).toBe(before.owner_id)
+      expect(after.owner_id).not.toBe(squatterId)
+      const m = await trx('organization_memberships').where({ user_id: squatterId, organization_id: ROOT_ORG_ID }).first()
+      expect(m?.role).not.toBe('owner')
+    })
+  })
 
   it('sets owner_id + owner membership on root, and backfills members for everyone else', async () => {
     if (guard()) return
@@ -210,6 +234,31 @@ describe('migration 020 — set root owner + backfill memberships (FF-EPIC-17, #
           .where({ user_id: ownerId, organization_id: ROOT_ORG_ID })
           .first(),
       ).toBeUndefined()
+    })
+  })
+
+  it('NO FALLBACK: when the configured owner is absent the registrar / oldest user never becomes root owner, but members are still backfilled', async () => {
+    if (guard()) return
+    process.env.ROOT_OWNER_EMAIL = `absent-${uuidv4().slice(0, 8)}@test.local`
+
+    await inRollback(async trx => {
+      const REGISTRAR = '00000000-0000-0000-0000-000000000001'
+      if (!(await trx('users').where({ id: REGISTRAR }).first())) {
+        await trx('users').insert({
+          id: REGISTRAR, email: 'platform-registrar@fuzefront.local', first_name: 'P', last_name: 'R',
+          roles: JSON.stringify(['admin', 'user']), created_at: new Date('2000-01-01'), updated_at: new Date(),
+        })
+      }
+      await trx('organizations').where({ id: ROOT_ORG_ID }).update({ owner_id: REGISTRAR })
+      const otherId = await insertUser(trx, `other-${uuidv4().slice(0, 8)}@test.local`)
+
+      await migration020.up(trx)
+
+      const root = await trx('organizations').where({ id: ROOT_ORG_ID }).first()
+      expect(root.owner_id).toBe(REGISTRAR) // untouched placeholder, never adopted by "oldest user"
+      expect(root.owner_id).not.toBe(otherId)
+      const m = await trx('organization_memberships').where({ user_id: otherId, organization_id: ROOT_ORG_ID }).first()
+      expect(m.role).toBe('member')
     })
   })
 })
