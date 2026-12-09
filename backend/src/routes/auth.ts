@@ -1,6 +1,6 @@
 import crypto from 'crypto'
 import express from 'express'
-import rateLimit from 'express-rate-limit'
+import rateLimit, { MemoryStore } from 'express-rate-limit'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { v4 as uuidv4 } from 'uuid'
@@ -379,8 +379,29 @@ function selfHealProvisioningOnLogin(userId: string): void {
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
+// Local (break-glass) password login — unauthenticated and runs bcrypt on every
+// call, so it is both a credential brute-force and a CPU-exhaustion surface
+// (CodeQL js/missing-rate-limiting). Same policy as passwordLoginRateLimiter
+// on /oidc/password: only rejected credentials (401) count against the budget,
+// so a successful sign-in is never throttled.
+const localLoginRateLimitStore = new MemoryStore()
+/** Test hook: clear the local-login failure budget (production limit unchanged). */
+export function resetLocalLoginRateLimit(): void {
+  localLoginRateLimitStore.resetAll()
+}
+const localLoginRateLimiter = rateLimit({
+  store: localLoginRateLimitStore,
+  windowMs: 5 * 60_000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (_req, res) => res.statusCode !== 401,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many sign-in attempts. Try again later.' },
+})
+
 // POST /auth/login - Mock login
-router.post('/login', async (req, res) => {
+router.post('/login', localLoginRateLimiter, async (req, res) => {
   const requestId = uuidv4().substring(0, 8)
   const startTime = Date.now()
 
@@ -413,10 +434,9 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Email and password required' })
     }
 
-    console.log(`🔍 [${requestId}] Looking up user:`, {
-      email,
-      passwordLength: password.length,
-    })
+    // No password-derived value (not even its length) is logged — it narrows a
+    // brute-force search space (CodeQL js/clear-text-logging).
+    console.log('🔍 [%s] Looking up user:', requestId, { email })
 
     // Find user
     const userRow = await db('users').where('email', email).first()
@@ -646,8 +666,18 @@ router.get('/user', getUserRateLimiter, authenticateToken, async (req: any, res)
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
+// Authenticated, but every call verifies a JWT and deletes a session row
+// (CodeQL js/missing-rate-limiting). Same cap as sessionActiveOrgRateLimiter.
+const logoutRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Try again later.' },
+})
+
 // POST /auth/logout
-router.post('/logout', authenticateToken, async (req: any, res) => {
+router.post('/logout', logoutRateLimiter, authenticateToken, async (req: any, res) => {
   try {
     const authHeader = req.headers['authorization']
     const token = authHeader && authHeader.split(' ')[1]
@@ -717,7 +747,28 @@ router.patch('/session/active-organization', sessionActiveOrgRateLimiter, authen
  *       500:
  *         description: OIDC not configured or server error
  */
-router.get('/oidc/login', async (req, res) => {
+// Unauthenticated OIDC entry/return legs (CodeQL js/missing-rate-limiting).
+// /oidc/login mints PKCE/state server-side on every hit; /oidc/callback makes
+// an outbound token exchange to Authentik and writes a session on every hit.
+// Same budget as signupRedirectRateLimiter: a real user completes the round
+// trip once or twice, so 30 per 5 minutes per client never bites legitimately.
+// One instance per route so the two legs do not share (and halve) a budget.
+const oidcLoginRateLimiter = rateLimit({
+  windowMs: 5 * 60_000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many sign-in attempts. Try again later.' },
+})
+const oidcCallbackRateLimiter = rateLimit({
+  windowMs: 5 * 60_000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many sign-in attempts. Try again later.' },
+})
+
+router.get('/oidc/login', oidcLoginRateLimiter, async (req, res) => {
   const requestId = uuidv4().substring(0, 8)
   console.log(`🔐 [${requestId}] OIDC login request received`)
 
@@ -976,7 +1027,7 @@ router.post('/oidc/password', passwordLoginRateLimiter, async (req, res) => {
  *       500:
  *         description: Authentication failed
  */
-router.get('/oidc/callback', async (req, res) => {
+router.get('/oidc/callback', oidcCallbackRateLimiter, async (req, res) => {
   const requestId = uuidv4().substring(0, 8)
   const { code, state, error } = req.query
 

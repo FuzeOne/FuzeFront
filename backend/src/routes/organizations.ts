@@ -112,8 +112,20 @@ function sanitizeInput(data: any) {
   }
 }
 
+// Rate-limit the organization CRUD routes (CodeQL js/missing-rate-limiting):
+// each one authorizes against the DB/Permit and then reads or writes the
+// organizations table. Same config as membersRateLimiter /
+// slugAvailabilityRateLimiter below — generous enough for UI-driven use.
+const organizationsRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Try again shortly.' },
+})
+
 // POST /api/organizations - Create a new organization
-router.post('/', authenticateToken, async (req: any, res) => {
+router.post('/', organizationsRateLimiter, authenticateToken, async (req: any, res) => {
   try {
     // `type: 'platform'` is a trust marker downstream (org projection
     // `org_type`) and must only ever be minted by a migration/operator path
@@ -256,7 +268,7 @@ router.post('/', authenticateToken, async (req: any, res) => {
 })
 
 // GET /api/organizations - List organizations with filtering and pagination
-router.get('/', authenticateToken, async (req: any, res) => {
+router.get('/', organizationsRateLimiter, authenticateToken, async (req: any, res) => {
   try {
     const {
       page = 1,
@@ -418,6 +430,7 @@ router.get('/slug-available', slugAvailabilityRateLimiter, authenticateToken, as
 // GET /api/organizations/:id - Get organization by ID
 router.get(
   '/:id',
+  organizationsRateLimiter,
   authenticateToken,
   PermissionMiddleware.canReadOrganization,
   async (req: any, res) => {
@@ -474,6 +487,7 @@ router.get(
 // PUT /api/organizations/:id - Update organization
 router.put(
   '/:id',
+  organizationsRateLimiter,
   authenticateToken,
   PermissionMiddleware.canUpdateOrganization,
   async (req: any, res) => {
@@ -604,6 +618,7 @@ async function protectRootOrganization(req: any, res: any, next: any) {
 // DELETE /api/organizations/:id - Deactivate organization
 router.delete(
   '/:id',
+  organizationsRateLimiter,
   authenticateToken,
   protectRootOrganization,
   PermissionMiddleware.canDeleteOrganization,
