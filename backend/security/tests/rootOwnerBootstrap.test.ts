@@ -117,7 +117,16 @@ describe('root owner bootstrap (security-service)', () => {
       id, email, first_name: 'T', last_name: 'T', roles: JSON.stringify(roles), email_verified: verified,
       created_at: new Date(), updated_at: new Date(),
     })
+    if (verified) await addProof(trx, id, email)
     return id
+  }
+
+  // A completed (consumed) mailbox challenge — what confirmEmailVerification leaves.
+  async function addProof(trx: any, userId: string, email: string) {
+    await trx('email_verifications').insert({
+      user_id: userId, email, token_hash: 't'.repeat(64), code_hash: 'c'.repeat(64),
+      expires_at: new Date(Date.now() + 60_000), consumed: true,
+    })
   }
 
   const skip = () => !reachable
@@ -251,6 +260,7 @@ describe('root owner bootstrap (security-service)', () => {
       expect((await trx('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(REGISTRAR)
 
       await trx('users').where({ id: ownerId }).update({ email_verified: true })
+      await addProof(trx, ownerId, email) // confirmEmailVerification consumed the challenge
       await svc.ensureRootOwnerForUserId(trx, ownerId) // verification hook
       expect((await trx('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(ownerId)
     })
@@ -287,6 +297,25 @@ describe('root owner bootstrap (security-service)', () => {
       expect((await trx('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(REGISTRAR)
       const u = await trx('users').where({ id }).first()
       expect(JSON.stringify(u.roles)).not.toContain('admin')
+    })
+  })
+
+  it('custom owner verified WITHOUT a completed challenge (stale degrade-mode bit) is NOT adopted', async () => {
+    if (skip()) return
+    const email = `owner-${uuidv4().slice(0, 8)}@test.local`
+    process.env.ROOT_OWNER_EMAIL = email
+    await inRollback(async trx => {
+      await freshRoot(trx)
+      const id = uuidv4()
+      await trx('users').insert({
+        id, email, first_name: 'T', last_name: 'T', roles: JSON.stringify(['user']), email_verified: true,
+        created_at: new Date(), updated_at: new Date(),
+      })
+      await svc.ensureRootOwnerForUserId(trx, id)
+      expect((await trx('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(REGISTRAR)
+      await addProof(trx, id, email)
+      await svc.ensureRootOwnerForUserId(trx, id)
+      expect((await trx('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(id)
     })
   })
 })

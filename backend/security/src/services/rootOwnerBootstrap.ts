@@ -68,6 +68,20 @@ function rolesOf(user: { roles: unknown }): string[] {
   return Array.isArray(r) ? r : []
 }
 
+/**
+ * True when `userId` completed (consumed) an e-mail challenge for `email`.
+ * Only confirmEmailVerification consumes a row, so this is proof of mailbox
+ * control, unlike the `email_verified` bit which degrade mode sets freely.
+ */
+export async function hasMailboxProof(db: Knex, userId: string, email: string): Promise<boolean> {
+  if (!(await db.schema.hasTable('email_verifications'))) return false
+  const row = await db('email_verifications')
+    .where({ user_id: userId, consumed: true })
+    .whereRaw('lower(email) = lower(?)', [email])
+    .first('id')
+  return !!row
+}
+
 /** Mirrors AuthentikIdentityProvider.emailVerificationEnabled (kept local to avoid an import cycle). */
 export function mailboxProofEnforced(): boolean {
   return (
@@ -110,6 +124,16 @@ export async function ensureRootOwner(
     .first()
   if (!owner) {
     logger.info('rootOwner: configured owner has no verified user row yet — will adopt on first sign-in')
+    return { ownerId: null, changed: false }
+  }
+  // A custom owner also needs a COMPLETED mailbox challenge on record:
+  // `email_verified` may have been set by an earlier degrade-mode signup and
+  // would otherwise be trusted once verification is switched on.
+  if (email !== DEFAULT_ROOT_OWNER_EMAIL && !(await hasMailboxProof(db, owner.id, email))) {
+    logger.warn(
+      { ownerId: owner.id },
+      'rootOwner: custom owner has no completed e-mail challenge on record — not adopting'
+    )
     return { ownerId: null, changed: false }
   }
 

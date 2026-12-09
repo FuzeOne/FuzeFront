@@ -26,6 +26,17 @@ beforeAll(async () => {
   // email_verified is owned by the security service's migration 012; a
   // backend-only test DB lacks it. Idempotent, same definition as 012.
   await db.raw('ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false')
+  // email_verifications is also security-owned (012); same shape, idempotent.
+  await db.raw(`CREATE TABLE IF NOT EXISTS email_verifications (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+    email varchar(255) NOT NULL,
+    token_hash varchar(64) NOT NULL,
+    code_hash varchar(64) NOT NULL,
+    expires_at timestamptz NOT NULL,
+    consumed boolean NOT NULL DEFAULT false,
+    created_at timestamptz DEFAULT now()
+  )`)
 })
 
 afterEach(() => {
@@ -44,6 +55,13 @@ async function insertUser(trx: Knex, email: string, verified = true): Promise<st
     created_at: new Date(),
     updated_at: new Date(),
   })
+  if (verified) {
+    // A completed (consumed) mailbox challenge — what confirmEmailVerification leaves.
+    await trx('email_verifications').insert({
+    user_id: id, email, token_hash: 't'.repeat(64), code_hash: 'c'.repeat(64),
+    expires_at: new Date(Date.now() + 60_000), consumed: true,
+    })
+  }
   return id
 }
 

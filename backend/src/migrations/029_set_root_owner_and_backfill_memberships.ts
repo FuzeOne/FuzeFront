@@ -66,11 +66,21 @@ async function resolveOwner(knex: Knex): Promise<UserRow | undefined> {
   // by the security service's migration 012; when it does not exist yet nobody
   // can be verified, so fail closed (the boot bootstrap adopts the owner later).
   if (!(await knex.schema.hasColumn('users', 'email_verified'))) return undefined
-  return knex('users')
+  const owner: UserRow | undefined = await knex('users')
     .whereRaw('lower(email) = lower(?)', [email])
     .whereNot({ id: PLATFORM_REGISTRAR_ID })
     .where({ email_verified: true })
     .first()
+  if (!owner || email.toLowerCase() === DEFAULT_ROOT_OWNER_EMAIL) return owner
+  // A CUSTOM owner also needs a completed (consumed) mailbox challenge:
+  // degrade-mode signup sets `email_verified` without proof. Without one, the
+  // boot bootstrap adopts the owner later, once they verify.
+  if (!(await knex.schema.hasTable('email_verifications'))) return undefined
+  const proof = await knex('email_verifications')
+    .where({ user_id: owner.id, consumed: true })
+    .whereRaw('lower(email) = lower(?)', [email])
+    .first('id')
+  return proof ? owner : undefined
 }
 
 export async function up(knex: Knex): Promise<void> {

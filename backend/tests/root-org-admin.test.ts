@@ -23,6 +23,17 @@ beforeAll(async () => {
   // email_verified is owned by the security service's migration 012; a
   // backend-only test DB lacks it. Idempotent, same definition as 012.
   await db.raw('ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false')
+  // email_verifications is also security-owned (012); same shape, idempotent.
+  await db.raw(`CREATE TABLE IF NOT EXISTS email_verifications (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+    email varchar(255) NOT NULL,
+    token_hash varchar(64) NOT NULL,
+    code_hash varchar(64) NOT NULL,
+    expires_at timestamptz NOT NULL,
+    consumed boolean NOT NULL DEFAULT false,
+    created_at timestamptz DEFAULT now()
+  )`)
 })
 
 function recorder() {
@@ -48,7 +59,17 @@ async function createUser(roles: string[], verified = true): Promise<string> {
     created_at: new Date(),
     updated_at: new Date(),
   })
+  if (verified) await addProof(id)
   return id
+}
+
+// A completed (consumed) mailbox challenge — what confirmEmailVerification leaves.
+async function addProof(userId: string): Promise<void> {
+  const { email } = await db('users').where({ id: userId }).first('email')
+  await db('email_verifications').insert({
+    user_id: userId, email, token_hash: 't'.repeat(64), code_hash: 'c'.repeat(64),
+    expires_at: new Date(Date.now() + 60_000), consumed: true,
+  })
 }
 
 describe('ensureRootOrgAdmins', () => {
@@ -279,8 +300,11 @@ describe('configured root admins (PLATFORM_ROOT_ADMIN_EMAILS)', () => {
     const root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
     expect(root.owner_id).toBe(PLATFORM_REGISTRAR_ID)
 
-    // Once verified, the same row is promoted.
+    // Verified bit alone (e.g. a stale degrade-mode signup) is not enough for a
+    // custom owner: it needs a completed challenge on record.
     await db('users').where({ id }).update({ email_verified: true })
+    expect(await promoteConfiguredRootAdmins(db, [email], email)).toEqual([])
+    await addProof(id)
     expect(await promoteConfiguredRootAdmins(db, [email], email)).toEqual([id])
   })
 

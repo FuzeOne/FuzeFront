@@ -101,6 +101,13 @@ describe('migration 020 — set root owner + backfill memberships (FF-EPIC-17, #
       created_at: new Date(),
       updated_at: new Date(),
     })
+    if (verified) {
+      // A completed (consumed) mailbox challenge — what confirmEmailVerification leaves.
+      await trx('email_verifications').insert({
+        user_id: id, email, token_hash: 't'.repeat(64), code_hash: 'c'.repeat(64),
+        expires_at: new Date(Date.now() + 60_000), consumed: true,
+      })
+    }
     return id
   }
 

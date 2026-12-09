@@ -137,6 +137,15 @@ export function resolveRootAdminEmails(
   ]
 }
 
+async function hasMailboxProof(db: Knex, userId: string, email: string): Promise<boolean> {
+  if (!(await db.schema.hasTable('email_verifications'))) return false
+  const row = await db('email_verifications')
+    .where({ user_id: userId, consumed: true })
+    .whereRaw('lower(email) = lower(?)', [email])
+    .first('id')
+  return !!row
+}
+
 export function mailboxProofEnforced(): boolean {
   return (
     process.env.REQUIRE_EMAIL_VERIFICATION === 'true' &&
@@ -170,10 +179,25 @@ export async function promoteConfiguredRootAdmins(
     console.warn('[rootOrgAdmin] users.email_verified missing — not promoting any configured root admin')
     return []
   }
-  const users = await db('users')
+  const candidates = await db('users')
     .whereRaw('lower(email) = ANY(?)', [emails])
     .whereNot({ id: PLATFORM_REGISTRAR_ID })
     .where({ email_verified: true })
+  // A CUSTOM owner also needs a completed (consumed) mailbox challenge on
+  // record: `email_verified` may have been set by an earlier degrade-mode
+  // signup and would otherwise be trusted once verification is switched on.
+  // Mirrors security's rootOwnerBootstrap.hasMailboxProof.
+  const users: any[] = []
+  for (const u of candidates) {
+    const e = String(u.email).toLowerCase()
+    if (ownerEmail && e === ownerEmail && ownerEmail !== DEFAULT_ROOT_OWNER_EMAIL) {
+      if (!(await hasMailboxProof(db, u.id, e))) {
+        console.warn('[rootOrgAdmin] custom root owner %s has no completed e-mail challenge — not promoting', u.id)
+        continue
+      }
+    }
+    users.push(u)
+  }
   // Keep the configured order so "first listed" deterministically owns the org.
   users.sort(
     (a: any, b: any) =>
