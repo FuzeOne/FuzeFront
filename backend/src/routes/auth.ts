@@ -436,7 +436,7 @@ router.post('/login', localLoginRateLimiter, async (req, res) => {
 
     // No password-derived value (not even its length) is logged — it narrows a
     // brute-force search space (CodeQL js/clear-text-logging).
-    console.log(`🔍 [${requestId}] Looking up user:`, { email })
+    console.log('🔍 [%s] Looking up user:', requestId, { email })
 
     // Find user
     const userRow = await db('users').where('email', email).first()
