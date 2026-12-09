@@ -64,7 +64,15 @@ describe('root owner bootstrap (security-service)', () => {
     if (db) await db.destroy()
   })
 
+  beforeEach(() => {
+    // Custom owners are only adoptable when mailbox proof is enforced.
+    process.env.REQUIRE_EMAIL_VERIFICATION = 'true'
+    process.env.EMAIL_SERVICE_URL = 'http://email-service.test'
+  })
+
   afterEach(() => {
+    delete process.env.REQUIRE_EMAIL_VERIFICATION
+    delete process.env.EMAIL_SERVICE_URL
     delete process.env.ROOT_OWNER_EMAIL
   })
 
@@ -264,6 +272,21 @@ describe('root owner bootstrap (security-service)', () => {
       expect((await svc.ensureRootOwner(trx)).ownerId).toBeNull()
       await svc.ensureRootOwnerIfConfigured(trx, svc.DEFAULT_ROOT_OWNER_EMAIL)
       expect((await trx('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(REGISTRAR)
+    })
+  })
+
+  it('verification degraded: a custom configured owner is NOT adopted even when email_verified', async () => {
+    if (skip()) return
+    delete process.env.REQUIRE_EMAIL_VERIFICATION
+    const email = `owner-${uuidv4().slice(0, 8)}@test.local`
+    process.env.ROOT_OWNER_EMAIL = email
+    await inRollback(async trx => {
+      await freshRoot(trx)
+      const id = await insertUser(trx, email) // auto-verified, as degrade-mode signup does
+      await svc.ensureRootOwnerForUserId(trx, id)
+      expect((await trx('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(REGISTRAR)
+      const u = await trx('users').where({ id }).first()
+      expect(JSON.stringify(u.roles)).not.toContain('admin')
     })
   })
 })

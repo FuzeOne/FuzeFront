@@ -401,7 +401,15 @@ describe('root owner is part of the deployment bootstrap (ROOT_OWNER_EMAIL)', ()
   const OLD = process.env.ROOT_OWNER_EMAIL
   const OLD_ADMINS = process.env.PLATFORM_ROOT_ADMIN_EMAILS
 
+  // Custom (test) owners are only trusted when mailbox proof is enforced.
+  beforeEach(() => {
+    process.env.REQUIRE_EMAIL_VERIFICATION = 'true'
+    process.env.EMAIL_SERVICE_URL = 'http://email-service.test'
+  })
+
   afterEach(async () => {
+    delete process.env.REQUIRE_EMAIL_VERIFICATION
+    delete process.env.EMAIL_SERVICE_URL
     if (OLD === undefined) delete process.env.ROOT_OWNER_EMAIL
     else process.env.ROOT_OWNER_EMAIL = OLD
     if (OLD_ADMINS === undefined) delete process.env.PLATFORM_ROOT_ADMIN_EMAILS
@@ -416,7 +424,12 @@ describe('root owner is part of the deployment bootstrap (ROOT_OWNER_EMAIL)', ()
     // Set but not an e-mail fails CLOSED: no owner, never the default.
     expect(resolveRootAdminEmails('', 'not-an-email')).toEqual([])
     expect(resolveRootAdminEmails('b@y.io', 'not-an-email')).toEqual(['b@y.io'])
+    // Trusted while mailbox proof is enforced (beforeEach)…
     expect(resolveRootAdminEmails('b@y.io, O@x.io', ' O@x.io ')).toEqual(['o@x.io', 'b@y.io'])
+    // …ignored while verification is degraded; the default owner still counts.
+    delete process.env.REQUIRE_EMAIL_VERIFICATION
+    expect(resolveRootAdminEmails('b@y.io', ' O@x.io ')).toEqual(['b@y.io'])
+    expect(resolveRootAdminEmails('b@y.io', undefined)).toEqual([DEFAULT_ROOT_OWNER_EMAIL, 'b@y.io'])
   })
 
   it('fresh deployment: owner signs in after migrations -> boot step makes them root owner + admin + org-admin, no override injected', async () => {

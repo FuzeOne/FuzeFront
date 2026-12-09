@@ -119,11 +119,29 @@ export function resolveRootAdminEmails(
   rawAdmins: string | undefined = process.env.PLATFORM_ROOT_ADMIN_EMAILS,
   rawOwner: string | undefined = process.env.ROOT_OWNER_EMAIL
 ): string[] {
+  const owner = resolveRootOwnerEmail(rawOwner)
+  // A CUSTOM owner is only trusted when signup proves mailbox ownership; in
+  // degrade mode signup auto-verifies, so whoever registers that address first
+  // would become root. The default owner is pre-reserved by blueprint (see the
+  // TRUST ANCHOR note above). Mirrors security's rootOwnerBootstrap gate.
+  const ownerTrusted = owner === DEFAULT_ROOT_OWNER_EMAIL || mailboxProofEnforced()
+  if (owner && !ownerTrusted) {
+    console.warn(
+      '[rootOrgAdmin] custom ROOT_OWNER_EMAIL ignored while e-mail verification is degraded; set REQUIRE_EMAIL_VERIFICATION=true + EMAIL_SERVICE_URL'
+    )
+  }
   return [
     ...new Set(
-      [resolveRootOwnerEmail(rawOwner), ...parseRootAdminEmails(rawAdmins)].filter(Boolean)
+      [ownerTrusted ? owner : '', ...parseRootAdminEmails(rawAdmins)].filter(Boolean)
     ),
   ]
+}
+
+export function mailboxProofEnforced(): boolean {
+  return (
+    process.env.REQUIRE_EMAIL_VERIFICATION === 'true' &&
+    !!(process.env.EMAIL_SERVICE_URL && process.env.EMAIL_SERVICE_URL.trim())
+  )
 }
 
 function rolesOf(user: { roles: unknown }): string[] {

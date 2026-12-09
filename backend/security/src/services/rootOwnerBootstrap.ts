@@ -68,6 +68,14 @@ function rolesOf(user: { roles: unknown }): string[] {
   return Array.isArray(r) ? r : []
 }
 
+/** Mirrors AuthentikIdentityProvider.emailVerificationEnabled (kept local to avoid an import cycle). */
+export function mailboxProofEnforced(): boolean {
+  return (
+    process.env.REQUIRE_EMAIL_VERIFICATION === 'true' &&
+    !!(process.env.EMAIL_SERVICE_URL && process.env.EMAIL_SERVICE_URL.trim())
+  )
+}
+
 /**
  * Idempotent. Never throws for an absent root org / absent owner (logged skip).
  * `email` defaults to ROOT_OWNER_EMAIL. Accepts a transaction.
@@ -77,6 +85,16 @@ export async function ensureRootOwner(
   email: string = resolveRootOwnerEmail()
 ): Promise<RootOwnerResult> {
   if (!email) return { ownerId: null, changed: false }
+  // `email_verified` is only mailbox PROOF when verification is enforced. In
+  // degrade mode signup auto-verifies, so anyone could register a custom
+  // configured address and inherit root. The default owner is pre-reserved in
+  // the IdP and cannot be self-registered, so only it is adoptable there.
+  if (!mailboxProofEnforced() && email !== DEFAULT_ROOT_OWNER_EMAIL) {
+    logger.warn(
+      'rootOwner: custom ROOT_OWNER_EMAIL is not adopted while e-mail verification is degraded; set REQUIRE_EMAIL_VERIFICATION=true + EMAIL_SERVICE_URL'
+    )
+    return { ownerId: null, changed: false }
+  }
   const root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
   if (!root) {
     logger.info({ rootOrgId: ROOT_ORG_ID }, 'rootOwner: root org absent — nothing to own')

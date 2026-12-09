@@ -827,7 +827,6 @@ export class AuthentikIdentityProvider implements IdentityProvider {
     if (!email) return
     if (!emailVerificationEnabled()) {
       await this.db('users').where({ id: userId }).update({ email_verified: true })
-      await ensureRootOwnerForUserId(this.db, userId)
       console.warn(
         `[security] email verification degraded at signup (auto-verified ${maskContact(
           email,
@@ -1391,7 +1390,6 @@ export class AuthentikIdentityProvider implements IdentityProvider {
     // an undeliverable challenge.
     if (!emailVerificationEnabled()) {
       const updated = await this.db('users').where({ id: user.id }).update({ email_verified: true })
-      if (updated) await ensureRootOwnerForUserId(this.db, user.id)
       console.warn(
         updated
           ? `[security] email verification degraded (auto-verified ${maskContact(
