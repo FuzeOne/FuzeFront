@@ -249,10 +249,13 @@ describe('root owner bootstrap (security-service)', () => {
   })
 
   it('ROOT_OWNER_EMAIL set but not an e-mail fails CLOSED (no default owner)', async () => {
-    expect(svc.resolveRootOwnerEmail(undefined)).toBe(svc.DEFAULT_ROOT_OWNER_EMAIL)
-    expect(svc.resolveRootOwnerEmail('  ')).toBe(svc.DEFAULT_ROOT_OWNER_EMAIL)
-    expect(svc.resolveRootOwnerEmail('ops-team')).toBe('')
-    expect(svc.resolveRootOwnerEmail(' O@X.io ')).toBe('o@x.io')
+    // Pure assertions: load the module directly so they run without Postgres
+    // (beforeAll leaves `svc` unset when the DB is unreachable).
+    const pure: typeof import('../src/services/rootOwnerBootstrap') = require('../src/services/rootOwnerBootstrap')
+    expect(pure.resolveRootOwnerEmail(undefined)).toBe(pure.DEFAULT_ROOT_OWNER_EMAIL)
+    expect(pure.resolveRootOwnerEmail('  ')).toBe(pure.DEFAULT_ROOT_OWNER_EMAIL)
+    expect(pure.resolveRootOwnerEmail('ops-team')).toBe('')
+    expect(pure.resolveRootOwnerEmail(' O@X.io ')).toBe('o@x.io')
     if (skip()) return
     process.env.ROOT_OWNER_EMAIL = 'ops-team'
     await inRollback(async trx => {
