@@ -411,9 +411,11 @@ describe('root owner is part of the deployment bootstrap (ROOT_OWNER_EMAIL)', ()
       .update({ owner_id: PLATFORM_REGISTRAR_ID })
   })
 
-  it('resolveRootAdminEmails: owner first, default when unset/invalid, deduped with the admin list', () => {
+  it('resolveRootAdminEmails: owner first, default when unset, fail-closed when invalid, deduped with the admin list', () => {
     expect(resolveRootAdminEmails(undefined, undefined)).toEqual([DEFAULT_ROOT_OWNER_EMAIL])
-    expect(resolveRootAdminEmails('', 'not-an-email')).toEqual([DEFAULT_ROOT_OWNER_EMAIL])
+    // Set but not an e-mail fails CLOSED: no owner, never the default.
+    expect(resolveRootAdminEmails('', 'not-an-email')).toEqual([])
+    expect(resolveRootAdminEmails('b@y.io', 'not-an-email')).toEqual(['b@y.io'])
     expect(resolveRootAdminEmails('b@y.io, O@x.io', ' O@x.io ')).toEqual(['o@x.io', 'b@y.io'])
   })
 

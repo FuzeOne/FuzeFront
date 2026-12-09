@@ -232,4 +232,35 @@ describe('root owner bootstrap (security-service)', () => {
     })
     await expect(svc.ensureRootOwnerIfConfigured({} as any, process.env.ROOT_OWNER_EMAIL!)).resolves.toBeUndefined()
   })
+  it('owner signs up unverified, then verifies -> ensureRootOwnerForUserId adopts at verification time', async () => {
+    if (skip()) return
+    const email = `owner-${uuidv4().slice(0, 8)}@test.local`
+    process.env.ROOT_OWNER_EMAIL = email
+    await inRollback(async trx => {
+      await freshRoot(trx)
+      const ownerId = await insertUser(trx, email, ['user'], false)
+      await svc.ensureRootOwnerIfConfigured(trx, email) // sign-up: unverified -> no-op
+      expect((await trx('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(REGISTRAR)
+
+      await trx('users').where({ id: ownerId }).update({ email_verified: true })
+      await svc.ensureRootOwnerForUserId(trx, ownerId) // verification hook
+      expect((await trx('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(ownerId)
+    })
+  })
+
+  it('ROOT_OWNER_EMAIL set but not an e-mail fails CLOSED (no default owner)', async () => {
+    expect(svc.resolveRootOwnerEmail(undefined)).toBe(svc.DEFAULT_ROOT_OWNER_EMAIL)
+    expect(svc.resolveRootOwnerEmail('  ')).toBe(svc.DEFAULT_ROOT_OWNER_EMAIL)
+    expect(svc.resolveRootOwnerEmail('ops-team')).toBe('')
+    expect(svc.resolveRootOwnerEmail(' O@X.io ')).toBe('o@x.io')
+    if (skip()) return
+    process.env.ROOT_OWNER_EMAIL = 'ops-team'
+    await inRollback(async trx => {
+      await freshRoot(trx)
+      await insertUser(trx, svc.DEFAULT_ROOT_OWNER_EMAIL)
+      expect((await svc.ensureRootOwner(trx)).ownerId).toBeNull()
+      await svc.ensureRootOwnerIfConfigured(trx, svc.DEFAULT_ROOT_OWNER_EMAIL)
+      expect((await trx('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(REGISTRAR)
+    })
+  })
 })

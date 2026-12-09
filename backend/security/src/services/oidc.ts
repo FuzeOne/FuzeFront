@@ -493,6 +493,12 @@ export async function syncUserToDatabase(userinfo: any): Promise<User> {
           { email, profileChanged },
           'oidc: updated existing user'
         );
+
+        // The owner's first sign-up is usually unverified, which the create
+        // branch's bootstrap ignores; adopt once the account is verified.
+        if (emailVerifiedClaim || userRow.email_verified) {
+          await ensureRootOwnerIfConfigured(db, email);
+        }
       } else {
         // Create new user. The local `id` is ALWAYS a generated uuid — never the
         // OIDC `sub`, which Authentik sets to the email/username (not a uuid) and

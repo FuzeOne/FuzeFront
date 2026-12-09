@@ -41,11 +41,19 @@ export const PLATFORM_REGISTRAR_ID = '00000000-0000-0000-0000-000000000001'
 /** Not a secret — it is the repo's CODEOWNER. Overridden by ROOT_OWNER_EMAIL. */
 export const DEFAULT_ROOT_OWNER_EMAIL = 'izzy.weinberg@gmail.com'
 
+/**
+ * Unset/blank -> the default owner. A value that IS set but is not an e-mail
+ * (typo, unexpanded variable) fails CLOSED: '' (nobody is the owner) plus an
+ * error log, never a silent fallback to an address the operator did not set.
+ */
 export function resolveRootOwnerEmail(
   raw: string | undefined = process.env.ROOT_OWNER_EMAIL
 ): string {
   const v = (raw ?? '').trim().toLowerCase()
-  return v.includes('@') ? v : DEFAULT_ROOT_OWNER_EMAIL
+  if (v === '') return DEFAULT_ROOT_OWNER_EMAIL
+  if (v.includes('@')) return v
+  logger.error('rootOwner: ROOT_OWNER_EMAIL is set but is not an e-mail address — no root owner will be bootstrapped')
+  return ''
 }
 
 export interface RootOwnerResult {
@@ -68,6 +76,7 @@ export async function ensureRootOwner(
   db: Knex,
   email: string = resolveRootOwnerEmail()
 ): Promise<RootOwnerResult> {
+  if (!email) return { ownerId: null, changed: false }
   const root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
   if (!root) {
     logger.info({ rootOrgId: ROOT_ORG_ID }, 'rootOwner: root org absent — nothing to own')
@@ -138,12 +147,31 @@ export async function ensureRootOwnerIfConfigured(
   userEmail: string
 ): Promise<void> {
   try {
-    if (userEmail.trim().toLowerCase() !== resolveRootOwnerEmail()) return
+    const owner = resolveRootOwnerEmail()
+    if (!owner || userEmail.trim().toLowerCase() !== owner) return
     await ensureRootOwner(db)
   } catch (err) {
     logger.error(
       { err: (err as Error).message },
       'rootOwner: bootstrap on user creation failed (non-fatal)'
+    )
+  }
+}
+
+/**
+ * Same as ensureRootOwnerIfConfigured, keyed by user id. Call it wherever a
+ * user's `email_verified` flips to true: the bootstrap matches VERIFIED e-mails
+ * only, so the owner's first (unverified) sign-up is a no-op and the adoption
+ * has to happen at verification time. Never throws.
+ */
+export async function ensureRootOwnerForUserId(db: Knex, userId: string): Promise<void> {
+  try {
+    const row = await db('users').where({ id: userId }).first('email')
+    if (row?.email) await ensureRootOwnerIfConfigured(db, String(row.email))
+  } catch (err) {
+    logger.error(
+      { err: (err as Error).message },
+      'rootOwner: bootstrap on email verification failed (non-fatal)'
     )
   }
 }

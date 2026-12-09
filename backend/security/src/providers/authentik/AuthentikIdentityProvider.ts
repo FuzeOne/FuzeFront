@@ -29,6 +29,7 @@ import { TokenError } from '../errors'
 import { assertAmbientTenant, sessionTenantId } from '../../middleware/tenant-context'
 import { authentikPasswordLogin as defaultPasswordLogin } from '../../services/authentikPassword'
 import { runInternalProvision } from '../../services/organizationProvisioning'
+import { ensureRootOwnerForUserId } from '../../services/rootOwnerBootstrap'
 import {
   authentikSignup as defaultSignup,
   EnrollmentConflictError,
@@ -826,6 +827,7 @@ export class AuthentikIdentityProvider implements IdentityProvider {
     if (!email) return
     if (!emailVerificationEnabled()) {
       await this.db('users').where({ id: userId }).update({ email_verified: true })
+      await ensureRootOwnerForUserId(this.db, userId)
       console.warn(
         `[security] email verification degraded at signup (auto-verified ${maskContact(
           email,
@@ -1389,6 +1391,7 @@ export class AuthentikIdentityProvider implements IdentityProvider {
     // an undeliverable challenge.
     if (!emailVerificationEnabled()) {
       const updated = await this.db('users').where({ id: user.id }).update({ email_verified: true })
+      if (updated) await ensureRootOwnerForUserId(this.db, user.id)
       console.warn(
         updated
           ? `[security] email verification degraded (auto-verified ${maskContact(
@@ -1474,6 +1477,7 @@ export class AuthentikIdentityProvider implements IdentityProvider {
       logger.warn({ userId: row.user_id }, 'authentik: email verification target no longer matches account — not verified')
       throw new TokenError('TOKEN_INVALID', 'invalid verification token')
     }
+    await ensureRootOwnerForUserId(this.db, row.user_id)
     return { emailVerified: true, phoneVerified: false }
   }
 

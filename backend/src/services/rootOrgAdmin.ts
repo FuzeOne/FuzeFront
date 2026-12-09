@@ -92,11 +92,18 @@ export function parseRootAdminEmails(
 /** Not a secret — the repo's CODEOWNER. Overridden by ROOT_OWNER_EMAIL (Helm `rootOwner.email`). */
 export const DEFAULT_ROOT_OWNER_EMAIL = 'izzy.weinberg@gmail.com'
 
+/**
+ * Unset/blank -> the default owner. Set but not an e-mail (typo, unexpanded
+ * variable) fails CLOSED: '' and an error log, never a silent fallback.
+ */
 export function resolveRootOwnerEmail(
   raw: string | undefined = process.env.ROOT_OWNER_EMAIL
 ): string {
   const v = (raw ?? '').trim().toLowerCase()
-  return v.includes('@') ? v : DEFAULT_ROOT_OWNER_EMAIL
+  if (v === '') return DEFAULT_ROOT_OWNER_EMAIL
+  if (v.includes('@')) return v
+  console.error('[rootOrgAdmin] ROOT_OWNER_EMAIL is set but is not an e-mail address — no root owner will adopt the root org')
+  return ''
 }
 
 /**
@@ -113,7 +120,9 @@ export function resolveRootAdminEmails(
   rawOwner: string | undefined = process.env.ROOT_OWNER_EMAIL
 ): string[] {
   return [
-    ...new Set([resolveRootOwnerEmail(rawOwner), ...parseRootAdminEmails(rawAdmins)]),
+    ...new Set(
+      [resolveRootOwnerEmail(rawOwner), ...parseRootAdminEmails(rawAdmins)].filter(Boolean)
+    ),
   ]
 }
 
@@ -182,7 +191,9 @@ export async function promoteConfiguredRootAdmins(
   // configured platform owner (ROOT_OWNER_EMAIL) may adopt a registrar/placeholder
   // owned root. Otherwise an admin who signs in first would take ownership
   // permanently (a human owner is never displaced afterwards).
-  const owner = users.find((u: any) => String(u.email).toLowerCase() === ownerEmail)
+  const owner = ownerEmail
+    ? users.find((u: any) => String(u.email).toLowerCase() === ownerEmail)
+    : undefined
   if (owner) await adoptRootOrganizationOwner(db, owner.id)
   return users.map((u: any) => u.id)
 }
