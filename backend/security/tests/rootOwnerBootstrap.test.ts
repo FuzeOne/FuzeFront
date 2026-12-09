@@ -168,6 +168,7 @@ describe('root owner bootstrap (security-service)', () => {
 
       // Once verified, the very same row is adopted.
       await trx('users').where({ id: squatterId }).update({ email_verified: true })
+      await addProof(trx, squatterId, email) // confirmEmailVerification consumed the challenge
       expect((await svc.ensureRootOwner(trx)).ownerId).toBe(squatterId)
     })
   })
