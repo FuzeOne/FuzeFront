@@ -176,6 +176,29 @@ describe('startEmailVerification — target binding', () => {
     expect(n.sendEmailVerification).toHaveBeenCalledTimes(2)
   })
 
+  it('a resend retires the earlier code: only ONE challenge is ever live per user', async () => {
+    const db = makeFakeDb(); seed(db)
+    const n = makeNotifications()
+    let clock = Date.now()
+    const p = newProvider(db, n, () => clock)
+    await p.startEmailVerification(null, 'victim@example.com')
+    const firstCode = sentCode(n)
+    clock += 61_000
+    await p.startEmailVerification(null, 'victim@example.com')
+    const live = db.__tables.email_verifications.filter(
+      (r: any) => !r.consumed && new Date(r.expires_at).getTime() >= clock,
+    )
+    expect(live).toHaveLength(1)
+    // Retired by EXPIRY, never by consumption: a consumed row is mailbox proof.
+    expect(db.__tables.email_verifications.every((r: any) => r.consumed === false)).toBe(true)
+    const secondCode = n.sendEmailVerification.mock.calls[1][2] as string
+    if (firstCode !== secondCode) {
+      await expect(p.confirmEmailVerification({ code: firstCode })).rejects.toBeInstanceOf(TokenError)
+    }
+    await p.confirmEmailVerification({ code: secondCode })
+    expect(db.__tables.users[0].email_verified).toBe(true)
+  })
+
   it('passes the tenant mail origin from the registry, never from the request', async () => {
     const { runWithTenant } = require('../src/providers/authentik/tenants')
     const db = makeFakeDb(); seed(db)
