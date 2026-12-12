@@ -150,7 +150,7 @@ function ProductCard({ product }: { product: Product }) {
 
         <Link
           to={`/products/${product.slug}`}
-          className="inline-flex items-center gap-2 text-sm font-medium text-primary-600 hover:text-primary-700 group-hover:gap-3 transition-all"
+          className="inline-flex items-center gap-2 text-sm font-medium text-primary-700 hover:text-primary-800 group-hover:gap-3 transition-all"
           onClick={() => trackEvent('product_card_click', { product: product.slug, from: 'products_page' })}
         >
           Learn more <ChevronRight size={14} />

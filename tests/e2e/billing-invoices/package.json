@@ -8,7 +8,7 @@
   "private": true,
   "description": "Isolated Playwright e2e for the billing invoice-history UI (frames pre-prod + postprod smoke). Self-contained so it needs no root install.",
   "devDependencies": {
-    "@playwright/test": "1.56.1",
+    "@playwright/test": "1.65.0",
     "esbuild": "0.24.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

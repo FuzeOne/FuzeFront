@@ -40,7 +40,7 @@
   "devDependencies": {
     "@babel/core": "^7.26.0",
     "@babel/preset-env": "^7.26.0",
-    "@playwright/test": "^1.53.1",
+    "@playwright/test": "1.65.0",
     "@types/jest": "^29.5.14",
     "@types/node": "^24.13.3",
     "@types/pngjs": "^6.0.5",

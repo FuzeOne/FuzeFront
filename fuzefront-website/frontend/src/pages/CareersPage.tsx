@@ -204,7 +204,7 @@ export const CareersPage: React.FC = () => {
                       <GroupLabel tone="primary">Responsibilities</GroupLabel>
                       <ListStack gap="sm">
                         {position.responsibilities.map((r) => (
-                          <li key={r} className="text-sm text-gray-600 flex items-start gap-2">
+                          <li key={r} className="text-sm text-gray-700 flex items-start gap-2">
                             <span className="w-1 h-1 rounded-full bg-primary-400 mt-2 flex-shrink-0" />
                             {r}
                           </li>
@@ -215,7 +215,7 @@ export const CareersPage: React.FC = () => {
                       <GroupLabel tone="primary">Qualifications</GroupLabel>
                       <ListStack gap="sm">
                         {position.qualifications.map((q) => (
-                          <li key={q} className="text-sm text-gray-600 flex items-start gap-2">
+                          <li key={q} className="text-sm text-gray-700 flex items-start gap-2">
                             <span className="w-1 h-1 rounded-full bg-primary-400 mt-2 flex-shrink-0" />
                             {q}
                           </li>

@@ -88,6 +88,7 @@ import request from 'supertest'
 import express from 'express'
 import { Client } from 'pg'
 import { v4 as uuidv4 } from 'uuid'
+import { parseId, toUuid } from '@izzywdev/fuzefront-identity'
 import { runMigrations, initializeDatabase, closeDatabase } from '@fuzefront/core'
 import organizationsRouter from '../src/routes/organizations'
 import invitationsRouter from '../src/routes/invitations'
@@ -370,7 +371,8 @@ describe('invitations routes (integration)', () => {
 
       expect(res.status).toBe(200)
       expect(res.body.message).toMatch(/accepted/i)
-      expect(res.body.organizationId).toBe(ORG_ID)
+      // FFRNT-185 requires an org TypeID on the wire and a UUID in storage.
+      expect(toUuid(parseId('organization', res.body.organizationId))).toBe(ORG_ID)
 
       // Invitation should now be 'accepted'.
       const updatedInv = await pgClient.query(

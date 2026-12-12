@@ -168,9 +168,20 @@ describe('invite-v2 flag reader (fail-safe OFF)', () => {
     expect(INVITE_V2_FLAG).toBe('fuzefront.identity.invite-v2')
   })
 
+  // Use the workspace module's real identity when another suite has resolved it.
+  // Only an unbuilt checkout needs a virtual module.
+  function flagMockOptions() {
+    try {
+      require.resolve('@fuzefront/feature-flags')
+      return { virtual: false }
+    } catch {
+      return { virtual: true }
+    }
+  }
+
   async function withClient(getBooleanValue: any) {
     jest.resetModules()
-    jest.doMock('@fuzefront/feature-flags', () => ({ getClient: () => ({ getBooleanValue }) }), { virtual: true })
+    jest.doMock('@fuzefront/feature-flags', () => ({ getClient: () => ({ getBooleanValue }) }), flagMockOptions())
     return (await import('../src/utils/inviteV2Flag')).isInviteV2Enabled
   }
 
@@ -194,7 +205,7 @@ describe('invite-v2 flag reader (fail-safe OFF)', () => {
       () => {
         throw new Error('not installed')
       },
-      { virtual: true }
+      flagMockOptions()
     )
     expect(await (await import('../src/utils/inviteV2Flag')).isInviteV2Enabled()).toBe(false)
   })
