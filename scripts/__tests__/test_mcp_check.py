@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import mcp_check  # noqa: E402
+import mcp_check
 
 
 def _spec(paths):
@@ -59,7 +59,7 @@ class SelectionTests(unittest.TestCase):
             "/health": {"get": _op("health", **{"x-mcp-expose": False})},
         })
         _, eligible = self._ops(spec)
-        selected, mode = mcp_check.select_tools(eligible, self.policy)
+        selected, _ = mcp_check.select_tools(eligible, self.policy)
         self.assertEqual([op.tool_name for op in selected], ["listOrders"])
 
     def test_mutates_from_method(self):
