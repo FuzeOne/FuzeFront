@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """gate-outbox — no direct producer call for a domain topic outside the relay.
 
 Enforces data-consistency-standard.md §3 ("Calling the producer directly for a domain topic

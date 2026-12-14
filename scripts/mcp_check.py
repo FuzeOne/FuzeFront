@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 mcp_check.py — the DETERMINISTIC half of mcp-maintain.
 
@@ -123,18 +124,8 @@ def tools_manifest_path(manifest):
 
 
 class Operation:
-    __slots__ = (
-        "deprecated",
-        "description",
-        "expose",
-        "method",
-        "operation_id",
-        "path",
-        "priority",
-        "raw",
-        "summary",
-        "tags",
-    )
+    __slots__ = ("path", "method", "operation_id", "summary", "description",
+                 "deprecated", "tags", "expose", "priority", "raw")
 
     def __init__(self, path, method, raw):
         self.path = path
