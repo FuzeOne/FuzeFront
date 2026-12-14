@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _event_gate_testutil import REASON, TmpRepo, run_gate, write  # noqa: E402
+from _event_gate_testutil import REASON, TmpRepo, run_gate, write
 
 G = "gate_event_envelope.py"
 

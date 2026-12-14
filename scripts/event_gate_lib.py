@@ -325,7 +325,7 @@ def run_scan_gate(
     policy_path: str,
     report: bool,
     subject: str,
-    find: "callable",
+    find: callable,
     doc: str,
 ) -> int:
     """The whole of a file-scanning gate (outbox, idempotent-consumer) around `find`.

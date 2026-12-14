@@ -124,8 +124,18 @@ def tools_manifest_path(manifest):
 
 
 class Operation:
-    __slots__ = ("path", "method", "operation_id", "summary", "description",
-                 "deprecated", "tags", "expose", "priority", "raw")
+    __slots__ = (
+        "deprecated",
+        "description",
+        "expose",
+        "method",
+        "operation_id",
+        "path",
+        "priority",
+        "raw",
+        "summary",
+        "tags",
+    )
 
     def __init__(self, path, method, raw):
         self.path = path

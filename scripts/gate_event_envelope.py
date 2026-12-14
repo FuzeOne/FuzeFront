@@ -151,12 +151,12 @@ def _schema_files(repo: str, schemas_dir: str) -> list[tuple[str, str]]:
 
 def declaration(files: list[tuple[str, str]], ident: str) -> tuple[str, str] | None:
     """(file, source of `export const ident ...` up to the next top-level export)."""
-    head = re.compile(r"^export\s+const\s+" + re.escape(ident) + r"\b", re.M)
+    head = re.compile(r"^export\s+const\s+" + re.escape(ident) + r"\b", re.MULTILINE)
     for rel, text in files:
         m = head.search(text)
         if not m:
             continue
-        nxt = re.compile(r"^export\s", re.M).search(text, m.end())
+        nxt = re.compile(r"^export\s", re.MULTILINE).search(text, m.end())
         return rel, text[m.start(): nxt.start() if nxt else len(text)]
     return None
 
@@ -176,7 +176,7 @@ def on_v2(files: list[tuple[str, str]], ident: str, markers: list[re.Pattern[str
         if required and all(re.search(r"\b" + re.escape(f) + r"\b", src) for f in required):
             return True, rel
         alias = re.match(r"^export\s+const\s+\w+\s*(?::[^=]+)?=\s*([A-Za-z_$][\w$]*)\s*;?\s*$",
-                         src.strip(), re.S)
+                         src.strip(), re.DOTALL)
         if not alias:
             return False, f"{rel}: `{ident}` declares no v2 marker/required fields"
         seen.append(ident)
