@@ -243,6 +243,9 @@ spec:
         # A changed bootstrap token is read only at process startup; Secret updates
         # do not restart pods. Bump this sealed-token digest with the sealed value.
         checksum/bootstrap-token: {{ .Values.authentik.bootstrapTokenRolloutHash | default "" | quote }}
+        # Secret env vars are read only at process start; the sealed secret is
+        # maintained by the separate fuzefront-sealed Argo Application.
+        checksum/main-secret: {{ .Values.authentik.mainSecretRolloutHash | default "" | quote }}
       labels:
         {{- include "fuzefront.labels" . | nindent 8 }}
         app: authentik-server
@@ -303,6 +306,7 @@ spec:
         # annotation matters most here. See the note on authentik-server above.
         checksum/blueprints: {{ include (print $.Template.BasePath "/authentik-blueprints.yaml") . | sha256sum }}
         checksum/bootstrap-token: {{ .Values.authentik.bootstrapTokenRolloutHash | default "" | quote }}
+        checksum/main-secret: {{ .Values.authentik.mainSecretRolloutHash | default "" | quote }}
       labels:
         {{- include "fuzefront.labels" . | nindent 8 }}
         app: authentik-worker
