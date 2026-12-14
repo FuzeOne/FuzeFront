@@ -82,6 +82,26 @@ import re
 import sys
 from urllib.parse import urlparse
 
+
+def _rel(path, start=None):
+    """A repo-relative path in POSIX form, always.
+
+    These are GIT paths, not filesystem paths for local use: they are printed in findings,
+    used as dict keys against `git ls-files` output and against the POSIX keys in
+    `.fuze/installed.json`, and read by humans who then grep for them. `os.path.relpath`
+    emits backslashes on Windows, so the same file gets two spellings depending on where
+    the gate ran -- and a non-match is indistinguishable from "not found".
+
+    Local to this module on purpose. Every scripts/gate_*.py is installed into a consuming
+    repo as a STANDALONE file (see gate_openapi_conformance.py's ImportError handler for
+    what one cross-script import already costs), so a shared module would have to be added
+    to every capability's item list and would break any repo that synced one gate without
+    it. One helper per deployable unit is the tightest sharing this model allows.
+    """
+    rel = os.path.relpath(path, start) if start is not None else os.path.relpath(path)
+    return rel.replace(os.sep, "/").replace("\\", "/")
+
+
 # --------------------------------------------------------------------------------------
 # Layers
 # --------------------------------------------------------------------------------------
@@ -125,7 +145,7 @@ def walk_files(root: str):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for fn in filenames:
             full = os.path.join(dirpath, fn)
-            yield os.path.relpath(full, root).replace(os.sep, "/"), full
+            yield _rel(full, root), full
 
 
 def read_text(path: str) -> str:
@@ -1377,7 +1397,7 @@ def main(argv=None) -> int:
     if args.json:
         print(json.dumps({
             "repo": key, "status": status, "reason": reason, "mode": mode,
-            "policy": os.path.relpath(policy_path, root) if policy_path else None,
+            "policy": _rel(policy_path, root) if policy_path else None,
             "findings": [{"layer": f.layer, "message": f.message} for f in findings],
             "failing": [f.layer for f in hard],
         }, indent=2))

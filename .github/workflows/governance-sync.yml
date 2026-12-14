@@ -1,4 +1,4 @@
-# fuze:managed template=governance-sync.yml baseline=v1 digest=sha256:52058010a1719e98c1068ea3f4073119a1126a9ef7ca3eaf0cf2b4be584729fa
+# fuze:managed template=governance-sync.yml baseline=v1 digest=sha256:362969a200a06ccbc704e10bc4ad8c1147cca86720bd41e6fdddba01450d11ee
 name: Governance Sync
 
 # PR-time governance reconciliation. FuzeSDLC pushes managed changes to consumer
@@ -58,7 +58,7 @@ jobs:
       - name: Mint FuzeSDLC read token
         id: sdlc_read_token
         if: steps.guard.outputs.mode == 'app'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.FUZESDLC_READ_APP_ID }}
           private-key: ${{ secrets.FUZESDLC_READ_APP_PRIVATE_KEY }}
