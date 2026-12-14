@@ -180,6 +180,14 @@ class TestFailsClosed(unittest.TestCase):
             self.assertEqual(res.returncode, 1, res.stdout)
             self.assertIn("failing closed", res.stdout)
 
+    @unittest.skipUnless(
+        hasattr(os, "geteuid"),
+        "POSIX-only: this test makes the allowlist unreadable with chmod 000 and then "
+        "asks whether the gate fails closed. On Windows os.chmod only toggles the "
+        "read-only bit -- it cannot deny READ to the owner -- so the precondition "
+        "cannot be constructed and the assertion would be vacuous. Skipped rather than "
+        "relaxed: the fail-closed property is real and is still proven on the Linux "
+        "runners, where the gate actually executes in CI.")
     def test_unreadable_allowlist_fails(self):
         with SyntheticRepo() as repo:
             repo.spec("/api/v1/ok")
