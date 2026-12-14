@@ -114,6 +114,7 @@
         "image": "ghcr.io/izzywdev/fuze-mcp-gateway",
         "implementation": "packages/mcp-gateway",
         "spec": "services/app-registry-service/openapi.yaml",
+        "manifest": "mcp/tools.json",
         "overrides": "deploy/helm/fuzefront/files/mcp-tools.overrides.yaml",
         "deployment": "deploy/helm/fuzefront/templates/mcp-gateway.yaml",
         "endpoints": {
@@ -130,6 +131,7 @@
         "image": "ghcr.io/izzywdev/fuze-mcp-gateway",
         "implementation": "packages/mcp-gateway",
         "spec": "services/selection-list-service/openapi.yaml",
+        "manifest": "mcp/tools-selection-lists.json",
         "overrides": "deploy/helm/fuzefront/files/mcp-tools-selection-lists.overrides.yaml",
         "deployment": "deploy/helm/fuzefront/templates/selection-list-service-mcp-gateway.yaml",
         "endpoints": {
