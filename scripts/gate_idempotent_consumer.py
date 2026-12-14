@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """gate-idempotent-consumer — every consumer is built on the shared runtime.
 
 Enforces data-consistency-standard.md §4 ("hand-rolled idempotency is not accepted, because it
