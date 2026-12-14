@@ -633,6 +633,21 @@ entries:
       policy_engine_mode: all
       open_in_new_tab: false
 
+  # The proxy providers are not served by Authentik until assigned to an
+  # outpost. Keep both admin UIs on the embedded outpost so Traefik's
+  # forward-auth endpoint and the browser callback paths resolve on this
+  # Authentik instance.
+  - model: authentik_outposts.outpost
+    state: present
+    identifiers:
+      name: authentik Embedded Outpost
+    attrs:
+      name: authentik Embedded Outpost
+      type: proxy
+      providers:
+        - !Find [authentik_providers_proxy.proxyprovider, [name, FuzeInfra OpenCost Forward Auth]]
+        - !Find [authentik_providers_proxy.proxyprovider, [name, FuzeInfra Longhorn Forward Auth]]
+
   # ── Authorization: only fuzeinfra-admins may reach these Applications ────────
   #
   # THIS IS THE GATE THAT WAS MISSING. Every Application above declares
