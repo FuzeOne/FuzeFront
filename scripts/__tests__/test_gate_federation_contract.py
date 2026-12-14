@@ -3,7 +3,7 @@
 These assert that the gate **FAILS**, and fails NAMING THE RIGHT LAYER, on a violation
 planted in exactly one layer at a time. A gate is only worth its runtime if it is known
 to fire; this repo has been bitten by checks that were green solely because they had
-nothing to say (`claude-auto-pr.yml` -- every green run was its early-exit path, and the
+nothing to say (`fuze-auto-pr.yml`, then named `claude-auto-pr.yml` -- every green run was its early-exit path, and the
 one time it had real work it failed; a `.gitleaks.toml` with no rules; `gate-authz`'s
 trailing `|| true`). Passing is not evidence.
 

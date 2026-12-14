@@ -41,22 +41,30 @@ from collections import defaultdict
 
 _FALLBACK_NOTE = "git ls-files unavailable; the caller will fall back"
 
+
+def _rel(path, start=None):
+    """A repo-relative path in POSIX form, always.
+
+    These are GIT paths, not filesystem paths for local use: they are printed in findings,
+    used as dict keys against `git ls-files` output and against the POSIX keys in
+    `.fuze/installed.json`, and read by humans who then grep for them. `os.path.relpath`
+    emits backslashes on Windows, so the same file gets two spellings depending on where
+    the gate ran -- and a non-match is indistinguishable from "not found".
+
+    Local to this module on purpose. Every scripts/gate_*.py is installed into a consuming
+    repo as a STANDALONE file (see gate_openapi_conformance.py's ImportError handler for
+    what one cross-script import already costs), so a shared module would have to be added
+    to every capability's item list and would break any repo that synced one gate without
+    it. One helper per deployable unit is the tightest sharing this model allows.
+    """
+    rel = os.path.relpath(path, start) if start is not None else os.path.relpath(path)
+    return rel.replace(os.sep, "/").replace("\\", "/")
+
+
 UI_EXT = (".tsx", ".jsx", ".ts", ".js", ".vue", ".svelte", ".css", ".scss", ".less")
-# "fuzefront-website/frontend" is a compound (multi-segment) entry: the public
-# marketing/product site lives in its own top-level dir (fuzefront-website/),
-# not under one of the plain top-level names below, so a bare first-segment
-# match would silently skip it entirely — it shipped a hand-rolled Tailwind
-# palette with real contrast bugs (invisible nav text over its own hero) for
-# a full release cycle with this gate reporting green throughout, because
-# green meant "not scanned", not "conforms". See _under_scan_dir.
 SCAN_DIRS = ["frontend", "apps", "src", "packages", "fuzefront-website/frontend"]
 # Any path containing one of these segments is the DS package itself — exclude from feature checks.
 DS_EXCLUDE_SEGMENTS = ("design-system", "design_system", "ds-tokens", "tokens")
-# A *-design-system segment (e.g. "vendor-design-system") is a vendored, synced-from-source copy
-# of the real design-system/ package — see fuzefront-website/frontend/scripts/sync-design-system.mjs
-# for why a consumer with an isolated build context vendors it via a `file:` dependency instead of
-# a registry package. It's a snapshot of the same source DS_EXCLUDE_SEGMENTS already exempts, not
-# feature code, so it gets the same exemption rather than being re-scanned as if hand-authored.
 SKIP_DIRS = {".git", "node_modules", "dist", "build", ".venv", "vendor",
              "__pycache__", "coverage", ".next", "storybook-static", "__snapshots__"}
 # Feature-path globs that are NOT hand-authored feature UI: config, type decls, contract-frozen
@@ -79,16 +87,6 @@ SKIP_FEATURE_GLOBS = (
     "packages/*-client-py/src/*",
     "*.test.*",
     "*/__tests__/*",
-    # Playwright's naming convention (*.test.* above is Jest/Vitest's) and its
-    # conventional suite directory. e2e/ specs assert against RENDERED
-    # feature UI, they don't implement it — and their helper code often needs
-    # to construct/compare raw rgb()/hex strings from real pixels (e.g. a
-    # screenshot-based contrast checker), which is legitimate there in a way
-    # it never is in a component that ships raw colors to users. Caught here
-    # via fuzefront-website/frontend/e2e/utils/contrast.ts, which builds an
-    # `rgb(...)` string purely for a test-failure diagnostic message.
-    "*.spec.*",
-    "*/e2e/*",
 )
 
 HEX_RE = re.compile(r"#[0-9a-fA-F]{3,8}\b")
@@ -136,14 +134,6 @@ def _git_ui_files(root: str) -> list[str] | None:
         )
         if res.returncode == 0:
             return [p for p in res.stdout.splitlines() if p.strip()]
-        if res.returncode != 0:
-            # `check=False` means a nonzero exit does NOT raise, so without this the
-            # downgrade happens in SILENCE -- the handler below only covers the
-            # exception path. A `git archive` extract (not a repo) exits nonzero here
-            # and produced a phantom regression during this PR's own verification.
-            # Caught in review (Copilot, 2026-09-15).
-            print(f"{_FALLBACK_NOTE} (git exit {res.returncode}: "
-                  f"{res.stderr.strip()[:200]})", file=sys.stderr)
     except (OSError, subprocess.SubprocessError) as exc:
         # Narrow: only a missing/failing git binary belongs here. Returning None makes
         # the caller fall back; logging keeps a real bug in the try block visible
@@ -157,7 +147,7 @@ def changed_lines(root: str, base_ref: str) -> dict[str, set[int]] | None:
     `git diff --unified=0 <base_ref>...HEAD`. None if the diff can't be computed."""
     try:
         res = subprocess.run(
-            ["git", "-C", root, "diff", "--unified=0", f"{base_ref}...HEAD"],
+            ["git", "-C", root, "diff", "--no-ext-diff", "--unified=0", f"{base_ref}...HEAD"],
             capture_output=True, text=True, timeout=90, check=False,
         )
     except (OSError, subprocess.SubprocessError) as e:
@@ -175,7 +165,7 @@ def changed_lines(root: str, base_ref: str) -> dict[str, set[int]] | None:
             if p == "/dev/null":
                 cur = None
             else:
-                cur = p[2:] if p.startswith(("a/", "b/")) else p
+                cur = p[2:] if (p.startswith(("a/", "b/"))) else p
             continue
         if line.startswith("@@") and cur is not None:
             m = HUNK_RE.match(line)
@@ -188,36 +178,17 @@ def changed_lines(root: str, base_ref: str) -> dict[str, set[int]] | None:
     return dict(out)
 
 
-def _is_ds_package_segment(seg: str) -> bool:
-    """True for `seg` naming the DS package itself, either at its canonical location
-    (an exact DS_EXCLUDE_SEGMENTS match) or a vendored copy of it (a `*-design-system` /
-    `*-design_system` segment, e.g. "vendor-design-system")."""
-    if seg in DS_EXCLUDE_SEGMENTS:
-        return True
-    return seg.endswith(("-design-system", "-design_system"))
-
-
-def _under_scan_dir(reln: str) -> bool:
-    """True if `reln` (forward-slash repo-relative path) falls under one of
-    SCAN_DIRS. Entries may be a single top-level segment ("frontend") or a
-    compound path ("fuzefront-website/frontend") for an app that doesn't live
-    at a recognized top-level name."""
-    for base in SCAN_DIRS:
-        if reln == base or reln.startswith(base + "/"):
-            return True
-    return False
-
-
 def iter_ui_files(root: str):
     tracked = _git_ui_files(root)
     if tracked is not None:
         for rel in tracked:
             reln = rel.replace("\\", "/")
-            if SCAN_DIRS and not _under_scan_dir(reln):
+            if SCAN_DIRS and not any(reln == base or reln.startswith(base + "/")
+                                      for base in SCAN_DIRS):
                 continue
             segs = reln.lower().split("/")
-            if any(_is_ds_package_segment(seg) for seg in segs):
-                continue  # DS package (or a vendored copy of it) — tokens defined here
+            if any(seg in DS_EXCLUDE_SEGMENTS for seg in segs):
+                continue  # DS package — tokens defined here
             if any(seg in SKIP_DIRS for seg in segs):
                 continue
             yield os.path.join(root, *reln.split("/"))
@@ -229,8 +200,8 @@ def iter_ui_files(root: str):
         for dirpath, dirnames, filenames in os.walk(start):
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
             rel = os.path.relpath(dirpath, root).replace("\\", "/").lower()
-            if any(_is_ds_package_segment(seg) for seg in rel.split("/")):
-                continue  # inside the DS package (or a vendored copy) — tokens are defined here
+            if any(seg in rel.split("/") for seg in DS_EXCLUDE_SEGMENTS):
+                continue  # inside the DS package — tokens are defined here
             for fn in filenames:
                 if fn.endswith(UI_EXT):
                     yield os.path.join(dirpath, fn)
@@ -241,8 +212,7 @@ def scan_violations(root: str, changed: dict[str, set[int]] | None = None) -> li
     violations on added/modified (file,line) pairs are reported."""
     violations = []
     for path in iter_ui_files(root):
-        rel = os.path.relpath(path, root)
-        relf = rel.replace("\\", "/")
+        rel = relf = _rel(path, root)
         if _skip_feature_path(relf):
             continue
         if changed is not None and relf not in changed:
@@ -297,7 +267,7 @@ def detect_extraction_candidates(root: str, threshold: int) -> dict[str, dict]:
                 text = f.read()
         except OSError:
             continue
-        rel = os.path.relpath(path, root)
+        rel = _rel(path, root)
         for m in STYLED_BLOCK_RE.finditer(text):
             norm = normalize(m.group(0))
             if len(norm) < 12:
@@ -419,8 +389,13 @@ def main() -> int:
 
     changed = None
     if changed_only:
-        base_ref = os.environ.get("GATE_BASE_REF", "origin/master")
-        changed = changed_lines(root, base_ref)
+        # An EMPTY GATE_BASE_REF (workflow_dispatch: no PR, merge group or push `before`)
+        # must not become `git diff ...HEAD` -- that diff is always empty, so the gate
+        # scanned nothing and passed. No base means a full scan, by design.
+        # Unset keeps the historical local default; SET-BUT-EMPTY (the template on
+        # workflow_dispatch) means "no base".
+        base_ref = os.environ.get("GATE_BASE_REF", "origin/master").strip() or None
+        changed = changed_lines(root, base_ref) if base_ref else None
         if changed is None:
             print("::warning title=gate-ds-conformance::--changed-only requested but diff "
                   f"unavailable (base '{base_ref}') — falling back to FULL scan")
