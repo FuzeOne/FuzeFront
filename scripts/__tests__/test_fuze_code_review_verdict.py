@@ -17,10 +17,11 @@ import json
 import os
 import sys
 import unittest
-from typing import ClassVar
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
+
+from typing import ClassVar
 
 import fuze_code_review_verdict as V
 
@@ -383,12 +384,15 @@ class AvailabilityOutageTests(unittest.TestCase):
         self.assertTrue(r["deferred"])
         self.assertEqual(r["check"], "pass")
 
-    def test_outage_body_reads_as_a_pass_not_a_failure(self):
+    def test_outage_body_says_no_review_was_performed(self):
+        # Truthful text (izzywdev/FuzeFront#1266): a passing outage is announced as a missing
+        # review, never as a pass that reads like a clean one.
         r = V.decide("failure", "", NONCE, [], mode="failed", availability=True)
         body = V.render_body(r, mode="failed", vendor="none")
         self.assertIn("outage", body.lower())
-        self.assertIn("not a failure", body.lower())
-        self.assertNotIn("NOT an approval", body)
+        self.assertIn("NO REVIEW WAS PERFORMED", body)
+        self.assertIn("check passes", body)
+        self.assertNotIn("No verdict was reached", body)  # the abstain text, a different case
 
     def test_availability_flag_cannot_rescue_a_success_task_verdict(self):
         # A successful run that produced request_changes is a real finding; availability
@@ -414,7 +418,8 @@ class ReadyGatingTests(unittest.TestCase):
             for k in ("FUZE_ACTION_CONCLUSION", "FUZE_RESULT_TEXT", "FUZE_RESULT_TEXT_B64",
                       "FUZE_VERDICT_NONCE",
                       "FUZE_ACTION_MODE", "FUZE_ACTION_VENDOR", "FUZE_ACTION_AVAILABILITY",
-                      "FUZE_REVIEW_READY", "FUZE_REVIEW_JOB_RESULT", "FUZE_SENSITIVE_FILES"):
+                      "FUZE_REVIEW_READY", "FUZE_REVIEW_JOB_RESULT", "FUZE_SENSITIVE_FILES",
+                      "FUZE_DEPLOY_SENSITIVE_FILES"):
                 os.environ.pop(k, None)
             os.environ.update(env)
             rc = V.main()
@@ -485,6 +490,91 @@ class ReadyGatingTests(unittest.TestCase):
         })
         self.assertEqual(out["decision"], "outage")
         self.assertEqual(out["check"], "pass")
+
+    def test_outage_on_deploy_sensitive_path_through_main_blocks(self):
+        _rc, out = self._run_main({
+            "FUZE_REVIEW_READY": "true",
+            "FUZE_ACTION_CONCLUSION": "failure",
+            "FUZE_ACTION_AVAILABILITY": "true",
+            "FUZE_VERDICT_NONCE": NONCE,
+            "FUZE_DEPLOY_SENSITIVE_FILES": "helm/app/values.yaml\n",
+        })
+        self.assertEqual(out["decision"], "outage_blocking")
+        self.assertEqual(out["check"], "fail")
+
+
+class OutagePathSensitivityTests(unittest.TestCase):
+    """The outage exception is narrowed by path (mirrored from izzywdev/FuzeFront#1266): no
+    review + a CI/governance or deploy-surface path = outage_blocking, check FAIL."""
+
+    def test_outage_on_sensitive_path_blocks(self):
+        r = V.decide("failure", "", NONCE, [".github/workflows/x.yml"], availability=True)
+        self.assertEqual(r["decision"], "outage_blocking")
+        self.assertEqual(r["check"], "fail")
+
+    def test_outage_on_deploy_sensitive_path_blocks(self):
+        r = V.decide("failure", "", NONCE, [], availability=True,
+                     deploy_sensitive_files=["helm/app/values.yaml"])
+        self.assertEqual(r["decision"], "outage_blocking")
+        self.assertEqual(r["check"], "fail")
+        self.assertIn("helm/app/values.yaml", r["reason"])
+
+    def test_outage_on_plain_path_passes_loudly(self):
+        r = V.decide("failure", "", NONCE, [], availability=True, deploy_sensitive_files=[])
+        self.assertEqual(r["decision"], "outage")
+        self.assertEqual(r["check"], "pass")
+        self.assertIn("NO REVIEW WAS PERFORMED", V.render_body(r, "", ""))
+
+    def test_task_failure_still_abstains(self):
+        r = V.decide("failure", "", NONCE, [], availability=False,
+                     deploy_sensitive_files=["deploy/x.yaml"])
+        self.assertEqual(r["decision"], "abstain")
+        self.assertEqual(r["check"], "fail")
+
+    def test_hang_without_availability_still_fails_closed(self):
+        # The canonical never had FuzeFront's `action_reported` outage path: an empty
+        # conclusion with availability false is an abstain (FAIL) on ANY path. Pin that the
+        # port did not loosen it.
+        r = V.decide("", "", NONCE, [], availability=False,
+                     deploy_sensitive_files=["backend/src/db/migrations/001.sql"])
+        self.assertEqual(r["decision"], "abstain")
+        self.assertEqual(r["check"], "fail")
+
+    def test_both_outage_bodies_carry_the_dedupe_marker(self):
+        for kwargs in ({}, {"deploy_sensitive_files": ["deploy/a"]}):
+            r = V.decide("failure", "", NONCE, [], availability=True, **kwargs)
+            self.assertIn(V.OUTAGE_MARKER, V.render_body(r, "", ""))
+
+    def test_marker_is_what_the_workflows_match(self):
+        # fuze-code-review.yml upserts on it and fuze-ci-autofix.yml treats it as
+        # non-actionable; a drift between them would stack comments or auto-fix an outage.
+        # Hub-only: this file is stamped into consuming repos, which carry no
+        # workflow-templates/ and may hold a deliberately forked workflow; asserting on those
+        # would red an unrelated PR there. The canonical pair is what this pins.
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        templates = os.path.join(root, "workflow-templates")
+        if not os.path.isdir(templates):
+            self.skipTest("not the FuzeSDLC hub (no workflow-templates/)")
+        for wf in ("fuze-code-review.yml", "fuze-ci-autofix.yml"):
+            with open(os.path.join(templates, wf), encoding="utf-8") as fh:
+                self.assertIn(V.OUTAGE_MARKER, fh.read(), wf)
+
+    def test_outage_blocking_is_a_declared_decision(self):
+        self.assertIn("outage_blocking", V.DECISIONS)
+
+    def test_outage_blocking_never_approves(self):
+        r = V.decide("failure", sentinel(NONCE, CLEAN_APPROVE), NONCE, ["governance/x"],
+                     availability=True)
+        self.assertNotEqual(r["decision"], "approve")
+        self.assertEqual(r["check"], "fail")
+
+    def test_self_mod_deferral_still_wins_on_a_sensitive_path(self):
+        # The deferral is evaluated before the outage branch; narrowing must not turn every
+        # workflow-migration PR's structural decline into a block.
+        r = V.decide("neutral", "", NONCE, [".github/workflows/x.yml"],
+                     mode="declined", availability=True)
+        self.assertTrue(r["deferred"])
+        self.assertEqual(r["check"], "pass")
 
 
 class SupersededRunTests(ReadyGatingTests):
@@ -582,6 +672,7 @@ class MutationProofCheckFieldTests(unittest.TestCase):
         ("success", sentinel(NONCE, COMMENT_ONLY), [], "", False),           # comment
         ("success", "garbage no sentinel", [], "", False),                   # abstain (unparseable)
         ("failure", "", [], "failed", False),                                # abstain (real failure)
+        ("failure", "", ["governance/x"], "failed", True),                   # outage_blocking
     ]
 
     def test_every_pass_case_passes(self):
@@ -619,6 +710,7 @@ class RenderBodyTests(unittest.TestCase):
             V.decide("success", sentinel(NONCE, CLEAN_APPROVE), NONCE, ["x.yml"]),
             V.decide("failure", "", NONCE, []),
             V.decide("failure", "", NONCE, [], mode="failed", availability=True),  # outage
+            V.decide("failure", "", NONCE, ["governance/x"], availability=True),  # blocking
             V.decide("neutral", "", NONCE, ["governance/x"], mode="declined"),     # deferred
             V._result("skip", "pass", "no credential"),                            # skip
         ]
