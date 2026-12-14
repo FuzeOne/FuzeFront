@@ -240,6 +240,9 @@ spec:
         # to "fail silently" in prod and had to be pushed through the
         # prod-authentik-ops workflow by hand.
         checksum/blueprints: {{ include (print $.Template.BasePath "/authentik-blueprints.yaml") . | sha256sum }}
+        # A changed bootstrap token is read only at process startup; Secret updates
+        # do not restart pods. Bump this sealed-token digest with the sealed value.
+        checksum/bootstrap-token: {{ .Values.authentik.bootstrapTokenRolloutHash | default "" | quote }}
       labels:
         {{- include "fuzefront.labels" . | nindent 8 }}
         app: authentik-server
@@ -299,6 +302,7 @@ spec:
         # The worker is the process that actually applies blueprints, so this
         # annotation matters most here. See the note on authentik-server above.
         checksum/blueprints: {{ include (print $.Template.BasePath "/authentik-blueprints.yaml") . | sha256sum }}
+        checksum/bootstrap-token: {{ .Values.authentik.bootstrapTokenRolloutHash | default "" | quote }}
       labels:
         {{- include "fuzefront.labels" . | nindent 8 }}
         app: authentik-worker
