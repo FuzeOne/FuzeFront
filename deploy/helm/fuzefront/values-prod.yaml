@@ -1014,6 +1014,9 @@ kafkaTopics:
   # existing topics that declare an explicit retention and drifted. It never
   # deletes topics or reduces partitions.
   enabled: true
+  resources:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits: { cpu: "1", memory: 512Mi }
 
 # --- Heavy stateless services → node-2 -------------------------------------
 # These are forward-looking placeholders (enabled flipped by Phase F). The
