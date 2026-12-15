@@ -787,6 +787,7 @@ permit:
 
 # Private GHCR pull secret (sealed; see deploy/contabo/README.md).
 imagePullSecrets:
+  - name: ghcr-pull-fuzeone
   - name: ghcr-pull
 
 fuzeinfra:
