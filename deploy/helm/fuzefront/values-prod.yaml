@@ -412,6 +412,9 @@ a2a:
     keyId: a2a-v1
   tenants:
     - tenant: FuzeFront
+      # The runtime requires the repository identity even with a baked card.
+      repo: FuzeOne/FuzeFront
+      ref: master
       enabled: true
       entryRole: app-shell-platform
       external: false
