@@ -669,7 +669,7 @@ billingService:
   enabled: true
   image:
     repository: ghcr.io/fuzeone/fuzefront-billing-service
-    tag: eaba33bee5ed
+    tag: eaba33bee5ed-runtime1
   # Enable the checkout payment path for the Mendys datasets marketplace:
   # product-key allowlist + currency/amount bounds (BILLING_PRODUCT_KEYS,
   # BILLING_PAYMENT_CURRENCIES, BILLING_PAYMENT_MAX_TOTAL_CENTS).
