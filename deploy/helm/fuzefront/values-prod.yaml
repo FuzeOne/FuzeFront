@@ -87,7 +87,7 @@ observability:
 
 backend:
   image:
-    repository: ghcr.io/izzywdev/fuzefront-backend
+    repository: ghcr.io/fuzeone/fuzefront-backend
     tag: 9e315ce5ad62
   replicas: 2
   # Serves GET /api/flags for the host shell. Same CLIENT token as the
@@ -107,7 +107,7 @@ connectors:
 
 frontend:
   image:
-    repository: ghcr.io/izzywdev/fuzefront-frontend
+    repository: ghcr.io/fuzeone/fuzefront-frontend
     tag: 9e315ce5ad62
   replicas: 2
 
@@ -142,7 +142,7 @@ securityService:
   #   4. only then flip this to true, in a deploy window
   requireEmailVerification: false
   image:
-    repository: ghcr.io/izzywdev/fuzefront-security-service
+    repository: ghcr.io/fuzeone/fuzefront-security-service
     tag: 9e315ce5ad62
   # TEMPORARY MITIGATION: 1 replica.
   # The OIDC social-login state (PKCE verifier) lives in a PROCESS-LOCAL Map —
@@ -268,7 +268,7 @@ securityService:
 applicationsService:
   enabled: true   # serves /api/apps (MF app registry) — needed for MF apps to load
   image:
-    repository: ghcr.io/izzywdev/fuzefront-applications-service
+    repository: ghcr.io/fuzeone/fuzefront-applications-service
     tag: 9e315ce5ad62
   replicas: 2
   # app.* registry events → FuzeInfra Kafka (cross-namespace DNS).
@@ -359,7 +359,7 @@ a2a:
     # ghcr.io/izzywdev/fuzefront-a2a and opens a tag-bump PR that migrates
     # this field to fuzefront-a2a:<sha> in one atomic step. Using the base
     # image here avoids an ImagePullBackOff during the ~10-20 min build window.
-    repository: ghcr.io/izzywdev/fuzefront-a2a
+    repository: ghcr.io/fuzeone/fuzefront-a2a
     # Plain CI-built SHA tag. Verified anonymously pullable 2026-09-09.
     # Re-pinned automatically by the tag-bump PR from build-a2a-image.yml
     # (first run migrates to fuzefront-a2a, subsequent runs bump the sha).
@@ -482,7 +482,7 @@ federatedProxy:
 clockApp:
   enabled: true
   image:
-    repository: ghcr.io/izzywdev/fuzefront-clock-app
+    repository: ghcr.io/fuzeone/fuzefront-clock-app
     tag: 9e315ce5ad62
 
 # fuzefront-website — public site at fuzefront.com.
@@ -514,7 +514,7 @@ clockApp:
 websiteFrontend:
   enabled: true
   image:
-    repository: ghcr.io/izzywdev/fuzefront-website-frontend
+    repository: ghcr.io/fuzeone/fuzefront-website-frontend
     tag: 9e315ce5ad62
   host: fuzefront.com
   aliasHosts:
@@ -523,7 +523,7 @@ websiteFrontend:
 websiteBackend:
   enabled: true
   image:
-    repository: ghcr.io/izzywdev/fuzefront-website-backend
+    repository: ghcr.io/fuzeone/fuzefront-website-backend
     tag: 9e315ce5ad62
 
 # email-service — transactional sender behind the signup email-verification flow
@@ -534,7 +534,7 @@ websiteBackend:
 emailService:
   enabled: true
   image:
-    repository: ghcr.io/izzywdev/fuzefront-email-service
+    repository: ghcr.io/fuzeone/fuzefront-email-service
     tag: 9e315ce5ad62
   email:
     provider: "smtp"
@@ -579,7 +579,7 @@ emailService:
 smsService:
   enabled: false
   image:
-    repository: ghcr.io/izzywdev/fuzefront-sms-service
+    repository: ghcr.io/fuzeone/fuzefront-sms-service
     tag: 9e315ce5ad62
 
 # IMPORTANT: Before setting provisioningService.enabled: true in production, ensure
@@ -599,7 +599,7 @@ provisioningService:
   # release.yml (anchor present), so nothing else gates it.
   enabled: true
   image:
-    repository: ghcr.io/izzywdev/fuzefront-provisioning-service
+    repository: ghcr.io/fuzeone/fuzefront-provisioning-service
     tag: 9e315ce5ad62
   <<: *elasticPlacement
 
@@ -768,7 +768,7 @@ paymentService:
   # service remains the live path until the migration.
   enabled: false
   image:
-    repository: ghcr.io/izzywdev/fuzefront-payment-service
+    repository: ghcr.io/fuzeone/fuzefront-payment-service
     tag: 9e315ce5ad62
   # Same dead node-2 hostname affinity as billingService above (fuzefront-node-2
   # is not a real node label) — replaced with the real elastic-pool placement.
@@ -1044,7 +1044,7 @@ chatService:
   # repository: anchor.
   enabled: true
   image:
-    repository: ghcr.io/izzywdev/fuzefront-chat-service
+    repository: ghcr.io/fuzeone/fuzefront-chat-service
     tag: 9e315ce5ad62
   # #499: dedicated database so chat's knex migration ledger never collides
   # with the backend's `fuzefront_platform` knex_migrations rows (this is the
@@ -1092,7 +1092,7 @@ notificationService:
   # bump step only rewrites a tag: found on the line directly following a matched
   # repository: anchor.
   image:
-    repository: ghcr.io/izzywdev/fuzefront-notification-service
+    repository: ghcr.io/fuzeone/fuzefront-notification-service
     tag: 9e315ce5ad62
 
 # Selection-list-service (S14 / FFRNT-200). Ships dark (enabled: false) until
@@ -1136,7 +1136,7 @@ selectionListService:
   # gated by fuzefront.selection-lists.shared-lists (default OFF).
   platformOrgId: org_0000000000000000000000000g
   image:
-    repository: ghcr.io/izzywdev/fuzefront-selection-list-service
+    repository: ghcr.io/fuzeone/fuzefront-selection-list-service
     tag: 9e315ce5ad62
   # Unleash CLIENT token read from the Unleash chart's own sealed Secret (same
   # wiring as applicationsService/securityService/chatService above); server-side
@@ -1170,13 +1170,13 @@ selectionListService:
 devportalService:
   enabled: true
   image:
-    repository: ghcr.io/izzywdev/fuzefront-devportal-service
+    repository: ghcr.io/fuzeone/fuzefront-devportal-service
     tag: 9e315ce5ad62
 
 devportalFrontend:
   enabled: true
   image:
-    repository: ghcr.io/izzywdev/fuzefront-devportal-frontend
+    repository: ghcr.io/fuzeone/fuzefront-devportal-frontend
     tag: 9e315ce5ad62
   host: developers.fuzefront.com
 
@@ -1226,7 +1226,7 @@ devportalFrontend:
 configService:
   enabled: true
   image:
-    repository: ghcr.io/izzywdev/fuzefront-config-service
+    repository: ghcr.io/fuzeone/fuzefront-config-service
     tag: 9e315ce5ad62
   <<: *elasticPlacement
 
