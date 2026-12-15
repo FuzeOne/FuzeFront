@@ -667,8 +667,8 @@ billingService:
   # newer SHA supersedes this pin, which is fine.
   enabled: true
   image:
-    repository: ghcr.io/izzywdev/fuzefront-billing-service
-    tag: 9e315ce5ad62
+    repository: ghcr.io/fuzeone/fuzefront-billing-service
+    tag: eaba33bee5ed
   # Enable the checkout payment path for the Mendys datasets marketplace:
   # product-key allowlist + currency/amount bounds (BILLING_PRODUCT_KEYS,
   # BILLING_PAYMENT_CURRENCIES, BILLING_PAYMENT_MAX_TOTAL_CENTS).
