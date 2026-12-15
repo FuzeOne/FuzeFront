@@ -32,7 +32,7 @@ COPY packages/billing-types/package.json ./packages/billing-types/
 COPY packages/telemetry/package.json ./packages/telemetry/
 
 # Install only production deps for billing-service
-RUN cd services/billing-service && npm install --omit=dev --ignore-scripts
+RUN cd services/billing-service && npm install --workspaces=false --install-links=false --omit=dev --ignore-scripts
 # ...and packages/auth's OWN production deps (just `jose`), which the line above
 # does NOT install. billing-service is NOT a root workspace member (see the
 # `workspaces` array in the root package.json: services/chat-service,
