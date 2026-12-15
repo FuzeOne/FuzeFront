@@ -619,6 +619,7 @@ provisioningService:
 # schema are provisioned by the pre-install billing-db-bootstrap Job. NEVER
 # hand-deploy — flip via GitOps.
 billingService:
+  imagePullSecrets: [{"name": "ghcr-pull-fuzeone"}, {"name": "ghcr-pull"}]
   # ENABLED — first-light is over. This paragraph read "First-light: DISABLED"
   # and "GO-LIVE = flip this to true" for a go-live that had already happened,
   # directly above `enabled: true`, so the comment asserted the opposite of the

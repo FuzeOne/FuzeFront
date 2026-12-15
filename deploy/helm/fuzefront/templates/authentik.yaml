@@ -264,16 +264,23 @@ spec:
             {{- include "authentik.commonEnv" . | nindent 12 }}
           ports:
             - containerPort: 9000
+          # Allow health checks to complete under load. The Kubernetes default
+          # of 1s caused repeated evictions and restarts of the IdP.
           startupProbe:
             httpGet: { path: /-/health/live/, port: 9000 }
             periodSeconds: 5
+            timeoutSeconds: 5
             failureThreshold: 60 # up to ~5min for first-boot migrations
           livenessProbe:
             httpGet: { path: /-/health/live/, port: 9000 }
             periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
           readinessProbe:
             httpGet: { path: /-/health/ready/, port: 9000 }
             periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
           volumeMounts:
             - { name: media,       mountPath: /media }
             - { name: blueprints,  mountPath: /blueprints/fuzefront, readOnly: true }

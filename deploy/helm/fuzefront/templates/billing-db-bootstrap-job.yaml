@@ -24,7 +24,7 @@ spec:
         app.kubernetes.io/component: billing-db-bootstrap
     spec:
       restartPolicy: Never
-      {{- with .Values.imagePullSecrets }}
+      {{- with (default .Values.imagePullSecrets .Values.billingService.imagePullSecrets) }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
