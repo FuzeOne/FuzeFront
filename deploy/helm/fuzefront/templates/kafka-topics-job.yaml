@@ -151,7 +151,8 @@ echo "Topic reconciliation complete."
 {{- if .Values.kafkaTopics.enabled }}
 {{- $kt := .Values.kafkaTopics }}
 {{- $script := include "fuzefront.kafkaTopicsScript" . }}
-{{- $hash := printf "%s|%s:%s" $script $kt.image.repository $kt.image.tag | sha256sum | trunc 8 }}
+{{- /* Job pod templates are immutable. Include variable pod settings in the name. */ -}}
+{{- $hash := printf "%s|%s:%s|%s|%s|%s|%s" $script $kt.image.repository $kt.image.tag .Values.global.imagePullPolicy (toJson .Values.imagePullSecrets) (include "fuzefront.scheduling" (dict "svc" $kt "root" .)) (toJson $kt.resources) | sha256sum | trunc 8 }}
 apiVersion: batch/v1
 kind: Job
 metadata:
