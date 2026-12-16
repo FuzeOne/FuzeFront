@@ -1584,6 +1584,9 @@ authentik:
   dbName: authentik # must pre-exist in the FuzeInfra Postgres
   cookieDomain: fuzefront.dev.local
   bootstrapEmail: admin@fuzefront.dev
+  # Hash of the sealed admin API token used by FuzeFront services. Keep this
+  # separate from bootstrapTokenRolloutHash (first-start Authentik setting).
+  apiTokenRolloutHash: ""
   # Backend OIDC SSO. The client_id/secret are now declared deterministically in
   # the blueprint (authentik/blueprints/provider-oidc.yaml) and in secret.*
   # above — no manual seeder or out-of-band patch needed. Enable once the
