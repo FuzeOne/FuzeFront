@@ -304,7 +304,7 @@ Warning  Failed  17s (x12357 over 47h)  kubelet
 Normal   Pulling 18s (x14836 over 10d)
 ```
 
-The image `ghcr.io/izzywdev/fuze-mcp-gateway` declares `USER mcp` — a **name**. Kubernetes
+The image `ghcr.io/fuzeone/fuze-mcp-gateway` declares `USER mcp` — a **name**. Kubernetes
 cannot resolve a username to a UID without running the image, so when the pod sets
 `runAsNonRoot: true` and no numeric `runAsUser`, the kubelet refuses to start the container.
 It is not a secret, not a config key, and not a pull failure — the image pulls fine, 14,836
