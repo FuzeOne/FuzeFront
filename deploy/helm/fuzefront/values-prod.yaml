@@ -942,6 +942,8 @@ authentik:
     host: authentik.prod.fuzefront.com
   cookieDomain: fuzefront.com
   bootstrapEmail: admin@fuzefront.com
+  # Hash used to roll FuzeFront API-token consumers after the SealedSecret syncs.
+  apiTokenRolloutHash: "076a1ac1c609ee2859f057c05dca35a8a4ee889135af048c42a19af6be04f580"
   # SHA256 of the sealed AUTHENTIK_BOOTSTRAP_TOKEN ciphertext. Update this when
   # resealing the token so Kubernetes restarts server and worker to load it.
   bootstrapTokenRolloutHash: "cf986aec5ce5c772a92306eaa8f9c8c3de4667c2915c09ceb20e161f89f70d82"
