@@ -49,8 +49,8 @@
 # resolves regardless of which image is pinned.
 export PATH="/opt/kafka/bin:/opt/bitnami/kafka/bin:${PATH}"
 BOOTSTRAP="{{ $kt.bootstrapServer }}"
-export KAFKA_HEAP_OPTS="-Xms64m -Xmx128m"
-CONCURRENCY=1
+export KAFKA_HEAP_OPTS="-Xms48m -Xmx96m"
+CONCURRENCY=2
 WORK="$(mktemp -d)"
 FAILED="${WORK}/failed"
 : > "${FAILED}"
@@ -169,7 +169,7 @@ metadata:
 spec:
   # Hard wall-clock bound: a wedged broker FAILS the Job (Degraded in Argo)
   # instead of hanging. Honest worst case: 150s broker wait + ~50 creates at
-  # one JVM at a time to stay within the container memory limit.
+  # two bounded JVMs balance progress with memory use.
   activeDeadlineSeconds: 600
   backoffLimit: 2
   template:
