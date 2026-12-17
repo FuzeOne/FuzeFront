@@ -111,6 +111,11 @@ frontend:
     tag: 9e315ce5ad62
   replicas: 2
 
+# Platform owner (root platform org owner + platform admin). Explicit in prod so
+# the owner is a reviewed prod value, not an inherited default. See values.yaml.
+rootOwner:
+  email: izzy.weinberg@gmail.com
+
 # Backend 3-way split. Images built by release.yml; `enabled` flips to true in
 # the Phase 3 cutover. tag "" is rewritten by CI's release sed.
 securityService:

@@ -228,6 +228,19 @@ rootAdmins:
   emails:
     - izzy.weinberg@gmail.com
 
+# The platform OWNER — the root platform organization's owner and a platform
+# admin. Part of every deployment's bootstrap: the security-service (on boot and
+# at the moment this account's `users` row is first created) and the host
+# backend (on boot and every 5 min) make this account root-org owner with an
+# active `owner` membership + `admin`, repairing the `platform-registrar`
+# placeholder that migrations seed (they run before any human exists). A
+# different human who already owns root is never displaced. NOT a secret (it is
+# the repo's CODEOWNER). Same TRUST ANCHOR as rootAdmins above: the Authentik
+# account must be pre-created by a blueprint. Rendered as ROOT_OWNER_EMAIL on
+# fuzefront-backend and fuzefront-security; also read by migrations 020/029.
+rootOwner:
+  email: izzy.weinberg@gmail.com
+
 backend:
   image:
     repository: fuzefront/backend

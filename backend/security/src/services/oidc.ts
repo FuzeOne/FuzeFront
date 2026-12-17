@@ -6,6 +6,7 @@ import { User } from '../types/shared';
 import { defaultEventPublisher } from './eventPublisher';
 import { mintId, toUuid } from '@izzywdev/fuzefront-identity';
 import { logger } from '../lib/logger';
+import { ensureRootOwnerIfConfigured } from './rootOwnerBootstrap';
 import { AuthentikTenant, allTenants, currentTenant, runWithTenant } from '../providers/authentik/tenants';
 
 /**
@@ -492,6 +493,12 @@ export async function syncUserToDatabase(userinfo: any): Promise<User> {
           { email, profileChanged },
           'oidc: updated existing user'
         );
+
+        // The owner's first sign-up is usually unverified, which the create
+        // branch's bootstrap ignores; adopt once the account is verified.
+        if (emailVerifiedClaim || userRow.email_verified) {
+          await ensureRootOwnerIfConfigured(db, email);
+        }
       } else {
         // Create new user. The local `id` is ALWAYS a generated uuid — never the
         // OIDC `sub`, which Authentik sets to the email/username (not a uuid) and
@@ -532,6 +539,10 @@ export async function syncUserToDatabase(userinfo: any): Promise<User> {
         userRow = newUser;
 
         logger.info({ email, userId: newUser.id }, 'oidc: created new user');
+
+        // If this is the configured platform owner (ROOT_OWNER_EMAIL), make them
+        // root-org owner + admin right now. No-op for everyone else; never throws.
+        await ensureRootOwnerIfConfigured(db, email);
 
         // Best-effort publish; failure leaves the outbox row 'pending' for replay.
         try {
