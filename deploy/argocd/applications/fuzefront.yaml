@@ -16,9 +16,8 @@ spec:
     server: https://kubernetes.default.svc
     namespace: fuzefront
   syncPolicy:
-    automated:
-      prune: true # backend/frontend are stateless — safe to prune
-      selfHeal: true
+    # Temporarily frozen while Authentik resources move to the nested
+    # fuzefront-authentik Application. Restore automation after adoption.
     syncOptions:
       - CreateNamespace=true
       - PrunePropagationPolicy=foreground
