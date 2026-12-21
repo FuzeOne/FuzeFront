@@ -933,7 +933,7 @@ authentik:
   enabled: false
   nestedApplication:
     enabled: true
-    automated: false
+    automated: true
     prune: true
     selfHeal: true
   host: auth.fuzefront.com  # internal/legacy only — no public Ingress binds this
