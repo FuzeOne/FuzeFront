@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check-authentik-public-paths.sh — assert that none of the Authentik-backed
-# Ingress paths rendered by the FuzeFront chart is a STRING PREFIX of a
+# Ingress paths rendered by the FuzeFront Authentik chart is a STRING PREFIX of a
 # known-forbidden Authentik path.
 #
 # WHY THIS EXISTS (FuzeFront live incident, 2026-08-23). The Kubernetes
@@ -26,11 +26,11 @@
 set -euo pipefail
 
 # Ingress resources deliberately EXCLUDED from this check. The admin Ingress
-# (fuzefront-authentik-admin, ingress.yaml) intentionally serves `path: /` —
+# (fuzefront-authentik-admin, authentik-ingress.yaml) intentionally serves `path: /` —
 # the WHOLE Authentik UI, including /if/admin/ — to authentik-server, because
 # it is a separate host (authentik.<prod domain>) gated by Cloudflare Access,
 # not by fuzefront.authentikPublicPaths. That is its documented design (see
-# the "Authentik ADMIN Ingress" comment block in ingress.yaml), not a gap this
+# the "Authentik ADMIN Ingress" comment block in authentik-ingress.yaml), not a gap this
 # check should flag.
 EXCLUDED_INGRESS_NAMES=(
   "fuzefront-authentik-admin"

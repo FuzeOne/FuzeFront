@@ -14,6 +14,10 @@ spec:
     repoURL: https://github.com/FuzeOne/FuzeFront.git
     targetRevision: master
     path: deploy/contabo/sealed
+    directory:
+      # The Authentik child Application adopts this dedicated secret during
+      # the staged ownership transfer. Shared fuzefront-secrets stays here.
+      exclude: a2a-authentik-clients.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: fuzefront

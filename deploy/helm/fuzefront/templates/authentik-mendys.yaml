@@ -300,7 +300,7 @@ spec:
   past this boundary into the API surface".
 
   Do NOT reach for Cloudflare Access to make an exposed IdP host safe. A host
-  carrying live OIDC traffic cannot be gated — per templates/ingress.yaml,
+  carrying live OIDC traffic cannot be gated — per templates/authentik-ingress.yaml,
   putting an auth gate in front of the OIDC path "would break sign-in for every
   user". Access only works on an admin host carrying no OIDC traffic.
 

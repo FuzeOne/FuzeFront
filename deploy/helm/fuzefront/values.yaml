@@ -1577,6 +1577,11 @@ unleash:
 
 authentik:
   enabled: true
+  nestedApplication:
+    enabled: false
+    automated: false
+    prune: true
+    selfHeal: true
   image:
     repository: ghcr.io/goauthentik/server
     tag: "2026.5.5"
