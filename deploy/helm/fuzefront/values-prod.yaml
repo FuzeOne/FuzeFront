@@ -931,6 +931,11 @@ ingress:
 # from the SealedSecret `fuzefront-secrets` — none are set here.
 authentik:
   enabled: true
+  nestedApplication:
+    enabled: true
+    automated: false
+    prune: true
+    selfHeal: true
   host: auth.fuzefront.com  # internal/legacy only — no public Ingress binds this
   # Admin-only host for the Authentik UI (cluster-admin debugging + using Authentik
   # for authN outside FuzeFront). Gated at the edge by the wildcard Cloudflare

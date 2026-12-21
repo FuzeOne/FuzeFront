@@ -65,6 +65,27 @@ jobs:
         with:
           version: v3.16.2
 
+      - name: Keep the local and production Authentik manifests aligned
+        run: |
+          # The umbrella chart still renders Authentik for local development;
+          # production renders the same resources from the nested chart. Keep
+          # their shared templates and blueprint payloads identical so a local
+          # Authentik change cannot silently diverge from production.
+          cmp deploy/helm/fuzefront/Chart.yaml deploy/helm/fuzefront-authentik/Chart.yaml
+          for template in \
+            templates/_helpers.tpl \
+            templates/authentik.yaml \
+            templates/authentik-blueprints.yaml \
+            templates/authentik-networkpolicy.yaml \
+            templates/authentik-mendys.yaml \
+            templates/authentik-mendys-blueprints.yaml; do
+            cmp "deploy/helm/fuzefront/$template" "deploy/helm/fuzefront-authentik/$template"
+          done
+          diff -ru deploy/helm/fuzefront/authentik/blueprints \
+            deploy/helm/fuzefront-authentik/authentik/blueprints
+          diff -ru deploy/helm/fuzefront/authentik/blueprints-mendys \
+            deploy/helm/fuzefront-authentik/authentik/blueprints-mendys
+
       - name: Install kubeconform
         run: |
           curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
@@ -77,6 +98,11 @@ jobs:
           helm lint deploy/helm/fuzefront \
             -f deploy/helm/fuzefront/${{ matrix.values }} \
             --set secret.authentikClientSecret=ci-placeholder
+          helm lint deploy/helm/fuzefront-authentik \
+            -f deploy/helm/fuzefront/values.yaml \
+            -f deploy/helm/fuzefront/${{ matrix.values }} \
+            --set secret.authentikClientSecret=ci-placeholder \
+            --set authentik.enabled=true
 
       - name: helm template + kubeconform (${{ matrix.values }})
         run: |
@@ -99,6 +125,19 @@ jobs:
             --set configService.enabled=true \
             --output-dir rendered
 
+          # The nested Authentik chart imports the same effective FuzeFront
+          # configuration. Render it separately so its manifests are validated
+          # under the same production/local overlay without colliding with the
+          # umbrella chart's rendered files.
+          rm -rf rendered/fuzefront-authentik
+          helm template fuzefront deploy/helm/fuzefront-authentik \
+            -f deploy/helm/fuzefront/values.yaml \
+            -f deploy/helm/fuzefront/${{ matrix.values }} \
+            --set secret.authentikClientSecret=ci-placeholder \
+            --set authentik.enabled=true \
+            --namespace fuzefront \
+            --output-dir rendered/fuzefront-authentik
+
           # Strict: reject unknown fields. Skip CRDs cert-manager/sealed-secrets
           # owns (not in upstream k8s schemas). Helm hooks render as plain Jobs.
           # Middleware is a Traefik CRD instance — no upstream k8s schema exists.
@@ -114,10 +153,19 @@ jobs:
             -strict \
             -kubernetes-version 1.29.0 \
             -schema-location default \
-            -skip CustomResourceDefinition,Middleware,SealedSecret \
+            -skip Application,CustomResourceDefinition,Middleware,SealedSecret \
             -ignore-filename-pattern 'authentik-blueprints' \
             -summary \
             rendered/fuzefront/templates/
+
+          kubeconform \
+            -strict \
+            -kubernetes-version 1.29.0 \
+            -schema-location default \
+            -skip CustomResourceDefinition,Middleware,SealedSecret \
+            -ignore-filename-pattern 'authentik-blueprints' \
+            -summary \
+            rendered/fuzefront-authentik/fuzefront/templates/
 
       - name: Guard shell-launched containers can run their interpreter (${{ matrix.values }})
         run: |
@@ -205,7 +253,7 @@ jobs:
           # evidence of anything.
           set -euo pipefail
           ./deploy/scripts/check-authentik-public-paths.sh --self-test
-          ./deploy/scripts/check-authentik-public-paths.sh rendered/fuzefront/templates
+          ./deploy/scripts/check-authentik-public-paths.sh rendered/fuzefront-authentik/fuzefront/templates
 
       - name: Guard cluster-scoped kinds against the Argo AppProject whitelist (${{ matrix.values }})
         run: |

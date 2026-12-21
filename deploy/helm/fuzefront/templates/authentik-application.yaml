@@ -1,0 +1,46 @@
+{{- if .Values.authentik.nestedApplication.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fuzefront-authentik
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: fuzefront
+  sources:
+    - repoURL: https://github.com/FuzeOne/FuzeFront.git
+      targetRevision: master
+      path: deploy/helm/fuzefront-authentik
+      helm:
+        # Keep the release identity so existing resource names and Helm labels
+        # remain byte-for-byte stable across the ownership transfer.
+        releaseName: fuzefront
+        valueFiles:
+          - $values/deploy/helm/fuzefront/values.yaml
+          - $values/deploy/helm/fuzefront/values-prod.yaml
+        valuesObject:
+          authentik:
+            enabled: true
+    - repoURL: https://github.com/FuzeOne/FuzeFront.git
+      targetRevision: master
+      ref: values
+    - repoURL: https://github.com/FuzeOne/FuzeFront.git
+      targetRevision: master
+      path: deploy/contabo/sealed
+      directory:
+        include: a2a-authentik-clients.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: fuzefront
+  # Manual until the staged adoption is complete. Automated reconciliation is
+  # restored in the final migration stage.
+  syncPolicy:
+    {{- if .Values.authentik.nestedApplication.automated }}
+    automated:
+      prune: {{ .Values.authentik.nestedApplication.prune }}
+      selfHeal: {{ .Values.authentik.nestedApplication.selfHeal }}
+    {{- end }}
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}

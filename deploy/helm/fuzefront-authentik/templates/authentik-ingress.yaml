@@ -1,0 +1,136 @@
+{{- if .Values.ingress.enabled }}
+{{- if .Values.authentik.enabled }}
+---
+# IdP reverse-proxy — the provider-agnostic security boundary.
+#
+# The browser must transit a small set of Authentik OAuth endpoints (authorize /
+# social-source redirect). We expose them ONLY under the FuzeFront-owned host at
+# app.fuzefront.com/api/auth/idp/* → authentik-server (ClusterIP, no public
+# Ingress of its own). The IdP host `auth.fuzefront.com` is invisible to the
+# browser and named in no consumer contract.
+#
+# A SEPARATE Ingress (not a path on the main one) so the prefix-strip +
+# forwarded-proto middlewares are scoped to the IdP proxy only and never touch
+# the host shell / API / security-service routes.
+#   - traefik: authentik-idp-stripprefix (strips /api/auth/idp, sets
+#     X-Forwarded-Prefix) + authentik-forwarded-proto (pins https), so the OIDC
+#     discovery/issuer resolve to https://app.fuzefront.com/api/auth/idp/...
+#   - nginx (local): rewrite-target strips the prefix; the issuer path stays
+#     app-hosted. Authentik would otherwise 404 the app-prefixed paths.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fuzefront-authentik-idp
+  labels:
+    {{- include "fuzefront.labels" . | nindent 4 }}
+    app.kubernetes.io/component: authentik-idp
+  annotations:
+    {{- if eq .Values.ingress.className "traefik" }}
+    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-authentik-forwarded-proto@kubernetescrd
+    {{- else if eq .Values.ingress.className "nginx" }}
+    nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
+    {{- end }}
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts:
+        - {{ .Values.ingress.host | quote }}
+      secretName: {{ .Values.ingress.tls.secretName | default (printf "%s-tls" .Values.ingress.host) }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          # Route Authentik's OWN native root paths under the app host (NO prefix,
+          # NO strip). Authentik ignores X-Forwarded-Prefix, so it builds absolute
+          # OIDC discovery/authorize URLs at these root paths using the forwarded
+          # Host (app.fuzefront.com) — which must therefore be routable here.
+          # These prefixes don't overlap the app's /api, /apps, /socket.io, / routes.
+          {{- /* /api/v3 = Authentik's flow-executor + REST API, called BOTH by the
+                 login-page SPA (browser) AND server-side by the security-service
+                 (password/enrollment flow driver). Must route to authentik-server,
+                 or flow-executor calls hit FuzeFront's /api and fail with
+                 PROVIDER_UNAVAILABLE. Does not collide with FuzeFront's /api/v1/*. */ -}}
+          {{- /* Single source of truth, shared with the auth.<zone> Ingress in
+                 authentik.yaml so the two public surfaces cannot drift. Notably
+                 has NO bare "/if" — that is what exposed /if/admin/. */ -}}
+          {{- range $p := (include "fuzefront.authentikPublicPaths" $ | fromYamlArray) }}
+          - path: {{ $p }}
+            pathType: Prefix
+            backend:
+              service:
+                name: authentik-server
+                port:
+                  number: 9000
+          {{- end }}
+{{- end }}
+{{- end }}
+
+{{- /*
+  Authentik ADMIN Ingress — a dedicated, CF-Access-gated admin host for the
+  Authentik UI. Deliberately SEPARATE from the OIDC reverse-proxy above.
+
+  Why a second host instead of exposing auth.fuzefront.com:
+    - The block above deliberately keeps the IdP invisible by serving Authentik's
+      native paths UNDER app.fuzefront.com so the browser never sees an IdP host.
+      That path carries live OIDC traffic (discovery/authorize/token/flow-executor).
+      Putting an auth gate in front of it would break sign-in for every user.
+    - This admin host serves the SAME service on a different hostname that carries
+      NO OIDC traffic, so gating it cannot affect the login flow.
+
+  Gating: authentik.prod.fuzefront.com is covered by the wildcard proxied CNAME
+  *.prod.fuzefront.com -> the CF tunnel, whose ingress catch-all targets
+  traefik.kube-system:80, and by the wildcard Cloudflare Access app
+  "FuzeInfra Admin Services" (*.prod.fuzefront.com, admin email allowlist / OTP).
+  Cloudflare Access authenticates via email OTP — NOT via Authentik — so gating
+  Authentik behind Access creates no circular dependency.
+*/}}
+{{- if and .Values.authentik.enabled .Values.authentik.adminIngress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fuzefront-authentik-admin
+  labels:
+    {{- include "fuzefront.labels" . | nindent 4 }}
+    app.kubernetes.io/component: authentik-admin
+  annotations:
+    # NOT OPTIONAL. Authentik derives every URL it advertises — issuer,
+    # authorization_endpoint, token_endpoint, jwks_uri — from the incoming
+    # request, so without X-Forwarded-Proto it builds them as http:// even though
+    # the client arrived over TLS.
+    #
+    # This Ingress was the only one of the three Authentik ingresses missing it.
+    # That went unnoticed while the host served just the admin UI, and broke the
+    # moment FuzeInfra pointed OIDC consumers here: discovery returned
+    #   "issuer": "http://authentik.prod.fuzefront.com/application/o/kafka-ui/"
+    # and every client that validates the iss claim against its configured https
+    # issuer rejected the login. Kafka UI and ArgoCD self-discover and both
+    # failed with a bare /login?error; Grafana uses explicit URLs so it degraded
+    # more quietly.
+    #
+    # Keep this in sync with the other two: templates/authentik-ingress.yaml
+    # (fuzefront-authentik-idp) and templates/authentik.yaml (the auth.<zone>
+    # Ingress) both set the same middleware.
+    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-authentik-forwarded-proto@kubernetescrd
+    {{- with .Values.authentik.adminIngress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.authentik.adminIngress.className | default .Values.ingress.className }}
+  rules:
+    - host: {{ required "authentik.adminIngress.host is required when authentik.adminIngress.enabled" .Values.authentik.adminIngress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: authentik-server
+                port:
+                  number: 9000
+{{- end }}

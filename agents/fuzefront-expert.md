@@ -16,7 +16,7 @@ A **Module-Federation host shell** ("runtime fabric"): a dark-default dashboard 
 - `sdk/` — `@izzywdev/fuzefront-sdk-react`, published to npm by `.github/workflows/sdk-publish.yml`.
 - `clock-app/` — example remote micro-frontend.
 - `design-system/` — standalone "fuse seam" design system package (tokens, components, guideline cards, `build.mjs`). See `design-system/readme.md` / its `SKILL.md`.
-- `deploy/helm/fuzefront/` — the Helm chart. `deploy/local-tls/` — local cert-manager CA. `FuzeInfra/` — git submodule providing shared k8s infra.
+- `deploy/helm/fuzefront/` — the umbrella Helm chart. Production Authentik resources render from `deploy/helm/fuzefront-authentik/` and are reconciled by the nested `fuzefront-authentik` Argo Application; the root chart retains FuzeFront workloads and OIDC consumers. `deploy/local-tls/` — local cert-manager CA. `FuzeInfra/` — git submodule providing shared k8s infra.
 
 ## Deployment (Kubernetes — this is the current model; docker-compose is legacy)
 FuzeFront deploys via **Helm** into the **kind `fuzeinfra`** cluster (context `kind-fuzeinfra`, namespace `fuzefront`), fronted by **ingress-nginx**, using FuzeInfra's Postgres (`postgres.fuzeinfra.svc.cluster.local`) and Redis (`redis.fuzeinfra.svc.cluster.local`).
@@ -38,7 +38,7 @@ TLS terminates at ingress-nginx. There is **no cert-manager in FuzeInfra yet** (
 
 ## Auth
 - **Local JWT:** seeded `admin@fuzefront.dev` / `admin123` (`backend/src/seeds/001_initial_users.ts`). `POST /api/auth/login`.
-- **Authentik OIDC:** runs in-cluster (`authentik-server`/`authentik-worker` Deployments, `auth.fuzefront.dev.local`), backed by FuzeInfra Postgres (`authentik` DB) + Redis. Bootstrap creds (`AUTHENTIK_BOOTSTRAP_*`) must be on **both** server **and** worker (the worker runs the bootstrap blueprint) or you get stuck on the initial-setup page. Backend OIDC env: `AUTHENTIK_CLIENT_ID/SECRET/ISSUER_URL/REDIRECT_URI`.
+- **Authentik OIDC:** runs in-cluster (`authentik-server`/`authentik-worker` Deployments, `auth.fuzefront.dev.local`), backed by FuzeInfra Postgres (`authentik` DB) + Redis. In production, the nested `fuzefront-authentik` Argo Application owns the Authentik workloads, blueprints, NetworkPolicy and Authentik-specific Ingresses. The shared `fuzefront-secrets` SealedSecret remains in `fuzefront-sealed`; OIDC consumer workloads and the general FuzeFront Ingress remain in `fuzefront`. Bootstrap creds (`AUTHENTIK_BOOTSTRAP_*`) must be on **both** server **and** worker (the worker runs the bootstrap blueprint) or you get stuck on the initial-setup page. Backend OIDC env: `AUTHENTIK_CLIENT_ID/SECRET/ISSUER_URL/REDIRECT_URI`.
 - Frontend API base defaults to **`window.location.origin`** (same-origin) — never hardcode `http://…` or you get mixed-content under HTTPS.
 
 ## CI/CD (`.github/workflows/`)
