@@ -35,6 +35,7 @@ import type { EntityType } from '@izzywdev/fuzefront-identity'
 import type { OutboxRelayHandle } from '@fuzefront/core'
 import { startRefIndexProjection, stopRefIndexProjection } from './kafka/ref-index.consumer'
 import { KnexRefIndexRepository } from './repositories/ref-index.repository'
+import { ensureRootOwner } from './services/rootOwnerBootstrap'
 
 dotenv.config()
 
@@ -181,6 +182,14 @@ async function startServer() {
       migrationsDir: path.join(__dirname, 'migrations'),
       seedsDir: path.join(__dirname, 'seeds'),
     })
+
+    // Root owner bootstrap — idempotent, every boot. Repairs a registrar-owned
+    // root once the configured owner (ROOT_OWNER_EMAIL) exists. Non-fatal.
+    try {
+      await ensureRootOwner(db)
+    } catch (error) {
+      console.error('⚠️  ensureRootOwner failed (non-fatal):', error)
+    }
 
     // Drain event_outbox → Kafka. Starts after the DB connection is live so the
     // relay's `db` singleton is initialized; a no-op when KAFKA_BROKERS is unset.

@@ -8,8 +8,13 @@ backfill a `member` membership for every other user.
 
 **Root org id:** `00000000-0000-0000-0000-000000000010` (`ROOT_ORG_ID`).
 **Platform registrar (bootstrap identity, NOT a person):** `00000000-0000-0000-0000-000000000001`.
-**Owner resolution order:** `ROOT_OWNER_EMAIL` env → default `izzy.weinberg@gmail.com`
-(repo CODEOWNER) → oldest non-registrar user.
+**Owner resolution:** `ROOT_OWNER_EMAIL` env (Helm `rootOwner.email`) → default
+`izzy.weinberg@gmail.com` (repo CODEOWNER). There is NO oldest-user / registrar
+fallback any more: on a new deployment the migrations run before any human exists,
+so the owner step is skipped and the idempotent boot / first-sign-in bootstrap
+(`backend/security/src/services/rootOwnerBootstrap.ts`, `backend/src/services/rootOrgAdmin.ts`)
+makes the configured owner root-org owner + admin once their user row exists. It
+only repairs a registrar-owned root; a different human owner is never displaced.
 
 > Requires prod DB + cluster access (GitOps on FuzeInfra). This session cannot run
 > these; hand to a session/operator that holds prod credentials.

@@ -1167,6 +1167,19 @@ describe('contact verification', () => {
       .expect(400)
     expect(res.type).toMatch(/json/)
   })
+
+  // Keep this the LAST confirm test in the file: it exhausts the per-IP budget.
+  it('throttles repeated failed e-mail confirmations (per-IP brute-force cap)', async () => {
+    const app = makeApp(fakeProvider())
+    let throttled: request.Response | undefined
+    for (let i = 0; i < 12 && !throttled; i++) {
+      const res = await request(app).post('/api/v1/security/verify/email/confirm').send({})
+      if (res.status === 429) throttled = res
+      else expect(res.status).toBe(400)
+    }
+    expect(throttled).toBeDefined()
+    expect(throttled!.body.code).toBe('RATE_LIMITED')
+  })
   it('starts phone verification with a declared 202 response for an authorized application/json request without 403', async () => {
     // @fuzequality api startPhoneVerification
     const res = await request(makeApp(fakeProvider()))

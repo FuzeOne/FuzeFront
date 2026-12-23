@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FuzeFront Security API
-  version: 1.5.0
+  version: 1.5.1
   description: >-
     The FuzeFront-owned, **provider-agnostic** Security API for the whole Fuze
     family. It exposes both authentication (AuthN) and authorization (AuthZ)
@@ -2245,6 +2245,14 @@ paths:
           description: >-
             Malformed body (`MALFORMED`), or the challenge is expired/already
             used (`TOKEN_EXPIRED`) or unknown/mismatched (`TOKEN_INVALID`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '429':
+          description: >-
+            Too many failed confirmations (`RATE_LIMITED`): per-IP and global
+            caps bound guessing of the 6-digit code.
           content:
             application/json:
               schema:
