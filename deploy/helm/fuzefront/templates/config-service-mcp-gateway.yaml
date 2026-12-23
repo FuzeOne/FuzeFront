@@ -2,7 +2,7 @@
 {{/*
 MCP SSE gateway for the config-service.
 
-Same shared `ghcr.io/izzywdev/fuze-mcp-gateway` image as the other gateways;
+Same shared `ghcr.io/fuzeone/fuze-mcp-gateway` image as the other gateways;
 what makes this pod "the config gateway" is the two mounted files: the
 config-service OpenAPI spec (a COMPUTED copy of services/config-service/
 openapi.yaml with the secret-reveal path removed — verify with
