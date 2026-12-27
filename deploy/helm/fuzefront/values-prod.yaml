@@ -931,6 +931,7 @@ ingress:
 # *.fuzefront.com. Secrets (AUTHENTIK_SECRET_KEY/BOOTSTRAP_*/CLIENT_SECRET) come
 # from the SealedSecret `fuzefront-secrets` — none are set here.
 authentik:
+  <<: *elasticPlacement
   enabled: false
   nestedApplication:
     enabled: true
