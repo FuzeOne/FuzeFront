@@ -15,10 +15,10 @@ import {
   appManifestSchema,
   registerAppRequestSchema,
   heartbeatRequestSchema,
-  productPolicySchema,
   billingProfileSchema,
   toValidationErrorBody,
 } from '../app-registry/manifest.schema'
+import { productPolicySchema } from '../app-registry/onboarding.schema'
 import { appRegistryService, canRead, canMutate, ROOT_ORG_ID } from '../app-registry/service'
 import { resolveCaller } from '../app-registry/caller'
 import { checkAppRegistryPermission, assignAppCreatorRole } from '../app-registry/permit'
