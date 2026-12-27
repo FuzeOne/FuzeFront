@@ -106,6 +106,7 @@ connectors:
   publicBaseUrl: "https://app.fuzefront.com"
 
 frontend:
+  <<: *elasticPlacement
   image:
     repository: ghcr.io/fuzeone/fuzefront-frontend
     tag: 9e315ce5ad62
@@ -513,6 +514,7 @@ clockApp:
 # gap is a visible alarm instead of a comment nobody reads.
 websiteFrontend:
   enabled: true
+  <<: *elasticPlacement
   image:
     repository: ghcr.io/fuzeone/fuzefront-website-frontend
     tag: 9e315ce5ad62
