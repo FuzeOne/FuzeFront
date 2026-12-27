@@ -519,7 +519,17 @@ describe('onboarding: policy + billing profile', () => {
   const validPolicy = {
     name: 'Market',
     resources: [
-      { key: 'Listing', name: 'Listing', actions: { read: { name: 'Read' }, update: { name: 'Update' } } },
+      {
+        key: 'Listing',
+        name: 'Listing',
+        actions: { read: { name: 'Read' }, update: { name: 'Update' } },
+        roles: {
+          owner: {
+            name: 'Listing owner',
+            permissions: ['read', 'update'],
+          },
+        },
+      },
     ],
     roles: [{ key: 'seller', name: 'Seller', permissions: ['Listing:update'] }],
   }
