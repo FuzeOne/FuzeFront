@@ -67,9 +67,8 @@ observability:
 # service below reaches its state (Postgres/Redis/Mongo/Kafka) over the
 # network in the `fuzeinfra` namespace, not via a local PVC, so this is a
 # plain placement change — mirrors FuzeInfra's
-# runners/arc/runner-scale-set-values.yaml pattern. `frontend` below is
-# deliberately NOT given this block; it is the one service this policy keeps
-# on durable.
+# runners/arc/runner-scale-set-values.yaml pattern. The public app and website
+# frontends also use this block so their controller pods stay on elastic workers.
 .elasticPlacement: &elasticPlacement
   affinity:
     nodeAffinity:
@@ -106,6 +105,7 @@ connectors:
   publicBaseUrl: "https://app.fuzefront.com"
 
 frontend:
+  <<: *elasticPlacement
   image:
     repository: ghcr.io/fuzeone/fuzefront-frontend
     tag: 9e315ce5ad62
@@ -513,6 +513,7 @@ clockApp:
 # gap is a visible alarm instead of a comment nobody reads.
 websiteFrontend:
   enabled: true
+  <<: *elasticPlacement
   image:
     repository: ghcr.io/fuzeone/fuzefront-website-frontend
     tag: 9e315ce5ad62
