@@ -269,7 +269,7 @@ applicationsService:
   enabled: true   # serves /api/apps (MF app registry) — needed for MF apps to load
   image:
     repository: ghcr.io/fuzeone/fuzefront-applications-service
-    tag: 9e315ce5ad62
+    tag: 311f503f98d0
   replicas: 2
   # app.* registry events → FuzeInfra Kafka (cross-namespace DNS).
   kafka:
