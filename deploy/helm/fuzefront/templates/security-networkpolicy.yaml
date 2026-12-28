@@ -82,4 +82,14 @@ spec:
       ports:
         - protocol: TCP
           port: {{ $np.port | default 3002 | int }}
+    # FuzeAgent validates the user's bearer and requests authz decisions from
+    # the platform security API. Keep the service reachable only on its
+    # dedicated port from the FuzeAgent namespace.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $np.fuzeAgentNamespace | default "fuzeagent" | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ $np.port | default 3002 | int }}
 {{- end }}
