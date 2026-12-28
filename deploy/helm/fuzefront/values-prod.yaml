@@ -1,3 +1,4 @@
+# App-signed release provenance: image tags built from source 919fbcff98e7.
 # =============================================================================
 # Production overlay (Contabo k3s), consumed by the Argo CD `fuzefront` Application.
 # Differs from local by: GHCR images, public host + TLS, sealed secret, prod
