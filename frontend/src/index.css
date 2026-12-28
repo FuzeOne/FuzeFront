@@ -541,12 +541,12 @@ kbd,
 
   /* Keep the tenant switch available while reducing it to its building icon. */
   .tenant-selector {
-    flex: 0 0 36px;
+    flex: 0 0 var(--space-9);
   }
 
   .tenant-selector-btn {
-    width: 36px;
-    max-width: 36px !important;
+    width: var(--space-9);
+    max-width: var(--space-9) !important;
     justify-content: center;
     gap: 0 !important;
     padding: 6px !important;
@@ -557,7 +557,7 @@ kbd,
     display: none;
   }
 
-  @media (max-width: 420px) {
+  @media (max-width: 26.25rem) {
     .brand-mark {
       display: none;
     }
