@@ -545,8 +545,8 @@ kbd,
   }
 
   .tenant-selector-btn {
-    width: 36px;
-    max-width: 36px !important;
+    width: 2.25rem;
+    max-width: 2.25rem !important;
     justify-content: center;
     gap: 0 !important;
     padding: 6px !important;
@@ -557,7 +557,7 @@ kbd,
     display: none;
   }
 
-  @media (max-width: 420px) {
+  @media (max-width: 26.25rem) {
     .brand-mark {
       display: none;
     }
