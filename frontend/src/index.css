@@ -540,24 +540,26 @@ kbd,
   }
 
   /* Keep the tenant switch available while reducing it to its building icon. */
-  .tenant-selector {
-    flex: 0 0 var(--space-9);
-  }
-
-  .tenant-selector-btn {
-    width: var(--space-9);
-    max-width: var(--space-9) !important;
+  .top-bar-actions [data-topbar-control='tenant-selector'] {
+    box-sizing: border-box;
+    width: var(--space-10) !important;
+    min-width: var(--space-10);
+    max-width: var(--space-10) !important;
     justify-content: center;
     gap: 0 !important;
     padding: 6px !important;
   }
 
-  .tenant-selector-name,
-  .tenant-selector-name + svg {
+  .top-bar-actions [data-topbar-control='tenant-selector'] .tenant-selector-name,
+  .top-bar-actions [data-topbar-control='tenant-selector'] .tenant-selector-name + svg {
     display: none;
   }
 
   @media (max-width: 26.25rem) {
+    .logo img {
+      display: none;
+    }
+
     .brand-mark {
       display: none;
     }
