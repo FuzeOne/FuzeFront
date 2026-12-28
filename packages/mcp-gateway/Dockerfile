@@ -14,7 +14,7 @@
 # service-token variable is present.
 #
 # Build from the REPO ROOT (it needs the workspace package):
-#   docker build -f packages/mcp-gateway/Dockerfile -t ghcr.io/izzywdev/fuze-mcp-gateway:0.1.0 .
+#   docker build -f packages/mcp-gateway/Dockerfile -t ghcr.io/fuzeone/fuze-mcp-gateway:0.1.0 .
 # =============================================================================
 FROM node:24-alpine AS builder
 WORKDIR /build
