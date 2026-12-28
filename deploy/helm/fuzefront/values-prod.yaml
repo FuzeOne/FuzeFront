@@ -88,7 +88,7 @@ observability:
 backend:
   image:
     repository: ghcr.io/fuzeone/fuzefront-backend
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   replicas: 2
   # Serves GET /api/flags for the host shell. Same CLIENT token as the
   # applications-service, read from the Unleash chart's own sealed Secret.
@@ -109,7 +109,7 @@ frontend:
   <<: *elasticPlacement
   image:
     repository: ghcr.io/fuzeone/fuzefront-frontend
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   replicas: 2
 
 # Backend 3-way split. Images built by release.yml; `enabled` flips to true in
@@ -144,7 +144,7 @@ securityService:
   requireEmailVerification: false
   image:
     repository: ghcr.io/fuzeone/fuzefront-security-service
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   # TEMPORARY MITIGATION: 1 replica.
   # The OIDC social-login state (PKCE verifier) lives in a PROCESS-LOCAL Map —
   # AuthentikIdentityProvider.socialStates / mfaChallenges. With 2 replicas and no
@@ -270,7 +270,7 @@ applicationsService:
   enabled: true   # serves /api/apps (MF app registry) — needed for MF apps to load
   image:
     repository: ghcr.io/fuzeone/fuzefront-applications-service
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   replicas: 2
   # app.* registry events → FuzeInfra Kafka (cross-namespace DNS).
   kafka:
@@ -484,7 +484,7 @@ clockApp:
   enabled: true
   image:
     repository: ghcr.io/fuzeone/fuzefront-clock-app
-    tag: 919fbcff98e7
+    tag: 7992762e5097
 
 # fuzefront-website — public site at fuzefront.com.
 # Frontend image (nginx/React SPA) and backend image (Node.js API) are built by
@@ -517,7 +517,7 @@ websiteFrontend:
   <<: *elasticPlacement
   image:
     repository: ghcr.io/fuzeone/fuzefront-website-frontend
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   host: fuzefront.com
   aliasHosts:
     - www.fuzefront.com
@@ -526,7 +526,7 @@ websiteBackend:
   enabled: true
   image:
     repository: ghcr.io/fuzeone/fuzefront-website-backend
-    tag: 919fbcff98e7
+    tag: 7992762e5097
 
 # email-service — transactional sender behind the signup email-verification flow
 # (PR #275). Its image IS built by release.yml on every release, but until this PR
@@ -537,7 +537,7 @@ emailService:
   enabled: true
   image:
     repository: ghcr.io/fuzeone/fuzefront-email-service
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   email:
     provider: "smtp"
     from: "noreply@fuzefront.com"
@@ -582,7 +582,7 @@ smsService:
   enabled: false
   image:
     repository: ghcr.io/fuzeone/fuzefront-sms-service
-    tag: 919fbcff98e7
+    tag: 7992762e5097
 
 # IMPORTANT: Before setting provisioningService.enabled: true in production, ensure
 # the SealedSecret `fuzefront-secrets` contains the key INTERNAL_PROVISION_SECRET.
@@ -602,7 +602,7 @@ provisioningService:
   enabled: true
   image:
     repository: ghcr.io/fuzeone/fuzefront-provisioning-service
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   <<: *elasticPlacement
 
 # Billing-service (Stripe). Synced by the UMBRELLA `fuzefront` Argo Application
@@ -771,7 +771,7 @@ paymentService:
   enabled: false
   image:
     repository: ghcr.io/fuzeone/fuzefront-payment-service
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   # Same dead node-2 hostname affinity as billingService above (fuzefront-node-2
   # is not a real node label) — replaced with the real elastic-pool placement.
   # Currently disabled (enabled: false) so this has zero live effect yet, but
@@ -1058,7 +1058,7 @@ chatService:
   enabled: true
   image:
     repository: ghcr.io/fuzeone/fuzefront-chat-service
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   # #499: dedicated database so chat's knex migration ledger never collides
   # with the backend's `fuzefront_platform` knex_migrations rows (this is the
   # fix for the fuzefront-chat-db-migrate crash-loop that stuck the umbrella
@@ -1106,7 +1106,7 @@ notificationService:
   # repository: anchor.
   image:
     repository: ghcr.io/fuzeone/fuzefront-notification-service
-    tag: 919fbcff98e7
+    tag: 7992762e5097
 
 # Selection-list-service (S14 / FFRNT-200). Ships dark (enabled: false) until
 # the SealedSecret `selection-list-secrets` is provisioned in a deploy window.
@@ -1150,7 +1150,7 @@ selectionListService:
   platformOrgId: org_0000000000000000000000000g
   image:
     repository: ghcr.io/fuzeone/fuzefront-selection-list-service
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   # Unleash CLIENT token read from the Unleash chart's own sealed Secret (same
   # wiring as applicationsService/securityService/chatService above); server-side
   # only. The service now calls @fuzefront/feature-flags init() at startup.
@@ -1184,13 +1184,13 @@ devportalService:
   enabled: true
   image:
     repository: ghcr.io/fuzeone/fuzefront-devportal-service
-    tag: 919fbcff98e7
+    tag: 7992762e5097
 
 devportalFrontend:
   enabled: true
   image:
     repository: ghcr.io/fuzeone/fuzefront-devportal-frontend
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   host: developers.fuzefront.com
 
 # Config service (FF-EPIC-17-S7 / FFRNT-159). Authorization is routed through
@@ -1240,7 +1240,7 @@ configService:
   enabled: true
   image:
     repository: ghcr.io/fuzeone/fuzefront-config-service
-    tag: 919fbcff98e7
+    tag: 7992762e5097
   <<: *elasticPlacement
 
 # Unleash (self-hosted OSS feature flags) — MOVED to its own chart + Argo
