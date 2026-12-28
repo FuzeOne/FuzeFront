@@ -82,6 +82,32 @@ test.describe('Mobile layout', () => {
     expect(box!.width).toBeGreaterThan(viewport.width * 0.9)
   })
 
+  for (const width of [320, 390]) {
+    test(`top bar stays inside the ${width}px viewport`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await expect(page.locator('.top-bar-actions')).toBeVisible()
+
+      const geometry = await page.evaluate(() => {
+        const actions = document.querySelector('.top-bar-actions')
+        const tenant = document.querySelector('[data-topbar-control="tenant-selector"]')
+        if (!actions || !tenant) throw new Error('Top-bar controls did not render')
+        const actionsRect = actions.getBoundingClientRect()
+        const tenantRect = tenant.getBoundingClientRect()
+        return {
+          documentWidth: document.documentElement.scrollWidth,
+          actionsRight: actionsRect.right,
+          tenantWidth: tenantRect.width,
+          viewportWidth: window.innerWidth,
+        }
+      })
+
+      expect(geometry.documentWidth).toBeLessThanOrEqual(width)
+      expect(geometry.actionsRight).toBeLessThanOrEqual(width)
+      expect(geometry.tenantWidth).toBeLessThanOrEqual(40)
+      expect(geometry.viewportWidth).toBe(width)
+    })
+  }
+
   test('hamburger button meets 44x44 touch target requirement', async ({ page }) => {
     const hamburger = page.locator('.hamburger-btn')
     const box = await hamburger.boundingBox()
