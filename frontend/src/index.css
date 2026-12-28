@@ -530,6 +530,46 @@ kbd,
 
   .top-bar-actions {
     gap: 6px !important;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .top-bar,
+  .logo {
+    min-width: 0;
+  }
+
+  /* Keep the tenant switch available while reducing it to its building icon. */
+  .tenant-selector {
+    flex: 0 0 var(--space-9);
+  }
+
+  .tenant-selector-btn {
+    width: var(--space-9);
+    max-width: var(--space-9) !important;
+    justify-content: center;
+    gap: 0 !important;
+    padding: 6px !important;
+  }
+
+  .tenant-selector-name,
+  .tenant-selector-name + svg {
+    display: none;
+  }
+
+  @media (max-width: 26.25rem) {
+    .brand-mark {
+      display: none;
+    }
+
+    .top-bar {
+      padding-inline: 0.75rem;
+      gap: 4px;
+    }
+
+    .top-bar-actions {
+      gap: 4px !important;
+    }
   }
 
   /* Touch targets: menu items must be ≥ 44 px tall */
