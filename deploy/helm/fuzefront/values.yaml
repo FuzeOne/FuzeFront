@@ -340,6 +340,9 @@ securityService:
     # authorization decisions. Keeping this namespace explicit prevents a
     # quality-worker pod from gaining access merely by sharing an app label.
     fuzeQualityNamespace: fuzequality
+    # FuzeAgent validates user sessions and authorization decisions directly
+    # against this service from its own namespace.
+    fuzeAgentNamespace: fuzeagent
   image:
     repository: fuzefront/security-service
     tag: local
