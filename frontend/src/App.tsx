@@ -363,7 +363,9 @@ function AppContent() {
   const featureFlags = useFeatureFlagMap()
 
   useEffect(() => {
-    bridge.setFeatureFlags(featureFlags)
+    if (typeof bridge.setFeatureFlags === 'function') {
+      bridge.setFeatureFlags(featureFlags)
+    }
   }, [featureFlags])
 
   // Public route: invitation accept page — handle before auth check
