@@ -81,6 +81,12 @@ describe('getClient()', () => {
 });
 
 describe('WEB_EXPOSED_FLAGS catalog', () => {
+  it('exposes the FuzeAgent Tasks release flag with an OFF default', () => {
+    expect(FLAG_KEYS.FUZEAGENT_TAB_TASKS).toBe('fuzeagent.tab.tasks');
+    const flag = WEB_EXPOSED_FLAGS.find(item => item.key === FLAG_KEYS.FUZEAGENT_TAB_TASKS);
+    expect(flag).toEqual({ key: 'fuzeagent.tab.tasks', type: 'release', default: false });
+  });
+
   it('exposes only browser-facing flags — never server-only ones', () => {
     const keys = WEB_EXPOSED_FLAGS.map(f => f.key);
     expect(keys).toContain('fuzefront.account-security.hub');

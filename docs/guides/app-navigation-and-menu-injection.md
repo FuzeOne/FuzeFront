@@ -196,7 +196,26 @@ export function useHostOrganization() {
 
 ---
 
-## 6. Summary Checklist for Microfrontend Teams
+## 6. Reading Host-Evaluated Feature Flags
+
+The host evaluates browser-exposed flags against the authenticated session and
+publishes the resulting boolean map through the bridge. Embedded applications
+must not query Unleash directly or treat the bridge as authorization; backend
+APIs remain responsible for access control.
+
+```typescript
+const enabled = window.__FUZEFRONT__?.features?.isEnabled('fuzeagent.tab.tasks') ?? false;
+const unsubscribe = window.__FUZEFRONT__?.features?.subscribe(flags => {
+  // Re-render when the authenticated host flag snapshot changes.
+});
+```
+
+Unknown flags and host/network failures resolve OFF. Use a named default-OFF
+release flag in the host catalog and registry before enabling it in Unleash.
+
+---
+
+## 7. Summary Checklist for Microfrontend Teams
 
 - [ ] Declare `requiresOrgContext: true` in your manifest if your app is tenant-only.
 - [ ] Inject dynamic menu items on mount via `window.__FUZEFRONT__.menu.add(appId, items)`.

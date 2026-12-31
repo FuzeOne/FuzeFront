@@ -100,6 +100,11 @@ export function useFlag(key: string, defaultValue = false): boolean {
   return key in flags ? flags[key] : defaultValue
 }
 
+/** Exposes the already server-evaluated flag map to the host bridge. */
+export function useFeatureFlagMap(): Readonly<FlagMap> {
+  return useContext(FeatureFlagContext).flags
+}
+
 /**
  * Opt-in variant of {@link useFlag} for ROUTE guards that must not decide on
  * the pre-fetch fallback. `useFlag` returns the default until `/api/flags`
