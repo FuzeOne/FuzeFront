@@ -170,7 +170,7 @@ jobs:
         run: echo "sha=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
 
       - name: Build & push backend
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: backend/Dockerfile
@@ -182,7 +182,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Build & push frontend
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: frontend/Dockerfile
@@ -212,7 +212,7 @@ jobs:
         # must NEVER block the core backend+frontend deploy — a failed build here
         # is non-fatal; the bump+deploy still proceeds.
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: services/email-service/Dockerfile
@@ -226,7 +226,7 @@ jobs:
       - name: Build and push sms-service
         id: sms_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: services/sms-service/Dockerfile
@@ -240,7 +240,7 @@ jobs:
       - name: Build and push provisioning-service
         id: provisioning_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: services/provisioning-service/Dockerfile
@@ -254,7 +254,7 @@ jobs:
       - name: Build and push billing-service
         id: billing_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: services/billing-service/Dockerfile
@@ -275,7 +275,7 @@ jobs:
         # values flip, not a missing image.
         id: payment_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: services/payment-service/Dockerfile
@@ -289,7 +289,7 @@ jobs:
       - name: Build & push security-service
         id: security_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: backend/security/Dockerfile
@@ -303,7 +303,7 @@ jobs:
       - name: Build & push applications-service
         id: applications_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: backend/applications/Dockerfile
@@ -335,7 +335,7 @@ jobs:
         # SHA-pinned (Semgrep github-actions-mutable-action-tag). Same SHA the
         # already-pinned steps in security.yml use; every other docker/build-push-action
         # step in this file is now pinned to the same SHA too.
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: services/chat-service/Dockerfile
@@ -356,7 +356,7 @@ jobs:
         # pinning a tag for an image that was never pushed.
         id: notification_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: services/notification-service/Dockerfile
@@ -378,7 +378,7 @@ jobs:
         # (the pattern that froze billing-service at a stale SHA — see #539).
         id: selection_list_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: services/selection-list-service/Dockerfile
@@ -402,7 +402,7 @@ jobs:
         # (the pattern that froze billing-service at a stale SHA — see #539).
         id: config_service_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: services/config-service/Dockerfile
@@ -426,7 +426,7 @@ jobs:
         # tag is pinned for an image that was never pushed (see #539).
         id: devportal_service_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: services/devportal-service/Dockerfile
@@ -442,7 +442,7 @@ jobs:
         # Built-in reference Module-Federation remote, served same-origin at
         # app.fuzefront.com/apps/clock/. Self-contained Dockerfile => context is clock-app/.
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: clock-app
           file: clock-app/Dockerfile
@@ -471,7 +471,7 @@ jobs:
         # vendored into it by the step above.
         id: website_frontend_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: fuzefront-website/frontend
           file: fuzefront-website/frontend/Dockerfile
@@ -487,7 +487,7 @@ jobs:
         # is fuzefront-website/backend/, no root workspace deps.
         id: website_backend_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: fuzefront-website/backend
           file: fuzefront-website/backend/Dockerfile
@@ -513,7 +513,7 @@ jobs:
         # by default; continue-on-error matches the other auxiliary services.
         id: devportal_frontend_image
         continue-on-error: true
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: devportal-frontend
           file: devportal-frontend/Dockerfile
