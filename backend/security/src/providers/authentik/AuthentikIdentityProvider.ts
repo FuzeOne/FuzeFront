@@ -29,6 +29,7 @@ import { TokenError } from '../errors'
 import { assertAmbientTenant, sessionTenantId } from '../../middleware/tenant-context'
 import { authentikPasswordLogin as defaultPasswordLogin } from '../../services/authentikPassword'
 import { runInternalProvision } from '../../services/organizationProvisioning'
+import { ensureRootOwnerForUserId } from '../../services/rootOwnerBootstrap'
 import {
   authentikSignup as defaultSignup,
   EnrollmentConflictError,
@@ -819,6 +820,18 @@ export class AuthentikIdentityProvider implements IdentityProvider {
   }
 
   /**
+   * At most ONE live e-mail challenge per user: a resend expires every earlier
+   * unconsumed row, so guesses against /verify/email/confirm always face a
+   * single 6-digit code rather than one per resend. Expire, never consume —
+   * a consumed row is mailbox proof (rootOwnerBootstrap.hasMailboxProof).
+   */
+  private async retireLiveEmailChallenges(userId: string): Promise<void> {
+    await this.db('email_verifications')
+      .where({ user_id: userId, consumed: false })
+      .update({ expires_at: new Date(this.now() - 1) })
+  }
+
+  /**
    * Internal variant of startEmailVerification keyed by a known user id (used at
    * signup, before any bearer exists). Honours the same degrade gate.
    */
@@ -835,6 +848,7 @@ export class AuthentikIdentityProvider implements IdentityProvider {
     }
     const linkToken = crypto.randomBytes(32).toString('hex')
     const code = ('' + crypto.randomInt(0, 1_000_000)).padStart(6, '0')
+    await this.retireLiveEmailChallenges(userId)
     await this.db('email_verifications').insert({
       id: uuidv4(),
       user_id: userId,
@@ -1414,6 +1428,7 @@ export class AuthentikIdentityProvider implements IdentityProvider {
     const mailOrigin = tenantMailOrigin() // captured before any async hop (ALS context)
     const linkToken = crypto.randomBytes(32).toString('hex')
     const code = ('' + crypto.randomInt(0, 1_000_000)).padStart(6, '0')
+    await this.retireLiveEmailChallenges(user.id)
     await this.db('email_verifications').insert({
       id: uuidv4(),
       user_id: user.id,
@@ -1474,6 +1489,7 @@ export class AuthentikIdentityProvider implements IdentityProvider {
       logger.warn({ userId: row.user_id }, 'authentik: email verification target no longer matches account — not verified')
       throw new TokenError('TOKEN_INVALID', 'invalid verification token')
     }
+    await ensureRootOwnerForUserId(this.db, row.user_id)
     return { emailVerified: true, phoneVerified: false }
   }
 

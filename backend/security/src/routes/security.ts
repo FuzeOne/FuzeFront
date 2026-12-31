@@ -168,6 +168,30 @@ const changePasswordRateLimiter = rateLimit({
   message: { error: 'Too many attempts, please try again later', code: 'RATE_LIMITED' },
 })
 
+// ── E-mail confirmation brute-force limiters ────────────────────────────────
+//
+// `/verify/email/confirm` accepts a 6-digit code (10^6 values) for a 30-minute
+// challenge, unauthenticated. A consumed challenge is the mailbox proof that
+// can make a custom ROOT_OWNER_EMAIL root owner, so guessing must be bounded:
+//  - per IP: 10 failed attempts / 15 min (successes never count);
+//  - globally: 300 failed attempts / 15 min across all clients, so a
+//    distributed guesser gets at most ~600 tries per challenge lifetime
+//    (~0.06% success) instead of the whole code space. Under attack this fails
+//    closed (legitimate confirms wait), which is the right trade for root.
+// In-memory stores: the caps are per pod.
+const emailConfirmFailureLimit = (limit: number, keyGenerator?: (req: Request) => string) =>
+  rateLimit({
+    windowMs: 15 * 60_000,
+    limit,
+    skipSuccessfulRequests: true,
+    standardHeaders: true,
+    legacyHeaders: false,
+    ...(keyGenerator ? { keyGenerator } : {}),
+    message: { error: 'Too many attempts, please try again later', code: 'RATE_LIMITED' },
+  })
+const emailConfirmIpLimiter = emailConfirmFailureLimit(10)
+const emailConfirmGlobalLimiter = emailConfirmFailureLimit(300, () => 'verify-email-confirm:global')
+
 // ── Public mail-sending rate limiter ─────────────────────────────────────────
 //
 // `POST /session/password/reset-request` and `POST /verify/email/start` are
@@ -1457,7 +1481,7 @@ router.post('/verify/email/start', publicSendRateLimiter(), async (req: Request,
   }
 })
 
-router.post('/verify/email/confirm', async (req: Request, res: Response) => {
+router.post('/verify/email/confirm', emailConfirmIpLimiter, emailConfirmGlobalLimiter, async (req: Request, res: Response) => {
   try {
     if (!req.body?.token && !req.body?.code) {
       throw new InvalidInputError('token or code is required')

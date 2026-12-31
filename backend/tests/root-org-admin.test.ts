@@ -11,13 +11,29 @@ import {
   ensureRootOrgAdmins,
   parseRootAdminEmails,
   promoteConfiguredRootAdmins,
+  resolveRootAdminEmails,
+  DEFAULT_ROOT_OWNER_EMAIL,
 } from '../src/services/rootOrgAdmin'
 import { ROOT_ORG_ID } from '../src/migrations/015_seed_root_platform_organization'
 
 const PLATFORM_REGISTRAR_ID = '00000000-0000-0000-0000-000000000001'
 
-beforeAll(() => {
+beforeAll(async () => {
   initializeDatabaseConnection()
+  // email_verified is owned by the security service's migration 012; a
+  // backend-only test DB lacks it. Idempotent, same definition as 012.
+  await db.raw('ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false')
+  // email_verifications is also security-owned (012); same shape, idempotent.
+  await db.raw(`CREATE TABLE IF NOT EXISTS email_verifications (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+    email varchar(255) NOT NULL,
+    token_hash varchar(64) NOT NULL,
+    code_hash varchar(64) NOT NULL,
+    expires_at timestamptz NOT NULL,
+    consumed boolean NOT NULL DEFAULT false,
+    created_at timestamptz DEFAULT now()
+  )`)
 })
 
 function recorder() {
@@ -31,10 +47,11 @@ function recorder() {
   }
 }
 
-async function createUser(roles: string[]): Promise<string> {
+async function createUser(roles: string[], verified = true): Promise<string> {
   const id = uuidv4()
   await db('users').insert({
     id,
+    email_verified: verified,
     email: `roa-${id.slice(0, 8)}@test.local`,
     first_name: 'Root',
     last_name: 'Admin',
@@ -42,7 +59,17 @@ async function createUser(roles: string[]): Promise<string> {
     created_at: new Date(),
     updated_at: new Date(),
   })
+  if (verified) await addProof(id)
   return id
+}
+
+// A completed (consumed) mailbox challenge — what confirmEmailVerification leaves.
+async function addProof(userId: string): Promise<void> {
+  const { email } = await db('users').where({ id: userId }).first('email')
+  await db('email_verifications').insert({
+    user_id: userId, email, token_hash: 't'.repeat(64), code_hash: 'c'.repeat(64),
+    expires_at: new Date(Date.now() + 60_000), consumed: true,
+  })
 }
 
 describe('ensureRootOrgAdmins', () => {
@@ -252,13 +279,33 @@ describe('configured root admins (PLATFORM_ROOT_ADMIN_EMAILS)', () => {
     const email = await emailOf(id)
 
     // Match is case-insensitive on the stored email.
-    const ids = await promoteConfiguredRootAdmins(db, [email.toLowerCase()])
+    const ids = await promoteConfiguredRootAdmins(db, [email.toLowerCase()], email.toLowerCase())
 
     expect(ids).toEqual([id])
     expect(await userRoles(id)).toEqual(['user', 'admin'])
     expect(await rootMembership(id)).toMatchObject({ role: 'owner', status: 'active' })
     const root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
     expect(root.owner_id).toBe(id)
+  })
+
+  it('SECURITY: an UNVERIFIED account with a listed (or owner) e-mail gets no admin, membership or ownership', async () => {
+    const id = await createUser(['user'], false)
+    const email = await emailOf(id)
+
+    const ids = await promoteConfiguredRootAdmins(db, [email], email)
+
+    expect(ids).toEqual([])
+    expect(await userRoles(id)).toEqual(['user'])
+    expect(await rootMembership(id)).toBeUndefined()
+    const root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
+    expect(root.owner_id).toBe(PLATFORM_REGISTRAR_ID)
+
+    // Verified bit alone (e.g. a stale degrade-mode signup) is not enough for a
+    // custom owner: it needs a completed challenge on record.
+    await db('users').where({ id }).update({ email_verified: true })
+    expect(await promoteConfiguredRootAdmins(db, [email], email)).toEqual([])
+    await addProof(id)
+    expect(await promoteConfiguredRootAdmins(db, [email], email)).toEqual([id])
   })
 
   it('upgrades an existing root `member` membership to owner and is idempotent', async () => {
@@ -371,5 +418,131 @@ describe('configured root admins (PLATFORM_ROOT_ADMIN_EMAILS)', () => {
     expect(order.indexOf(`instance:${ROOT_ORG_ID}`)).toBeLessThan(
       order.indexOf(`grant:${listed}:${ROOT_ORG_ID}`)
     )
+  })
+})
+
+describe('root owner is part of the deployment bootstrap (ROOT_OWNER_EMAIL)', () => {
+  const OLD = process.env.ROOT_OWNER_EMAIL
+  const OLD_ADMINS = process.env.PLATFORM_ROOT_ADMIN_EMAILS
+
+  // Custom (test) owners are only trusted when mailbox proof is enforced.
+  beforeEach(() => {
+    process.env.REQUIRE_EMAIL_VERIFICATION = 'true'
+    process.env.EMAIL_SERVICE_URL = 'http://email-service.test'
+  })
+
+  afterEach(async () => {
+    delete process.env.REQUIRE_EMAIL_VERIFICATION
+    delete process.env.EMAIL_SERVICE_URL
+    if (OLD === undefined) delete process.env.ROOT_OWNER_EMAIL
+    else process.env.ROOT_OWNER_EMAIL = OLD
+    if (OLD_ADMINS === undefined) delete process.env.PLATFORM_ROOT_ADMIN_EMAILS
+    else process.env.PLATFORM_ROOT_ADMIN_EMAILS = OLD_ADMINS
+    await db('organizations')
+      .where({ id: ROOT_ORG_ID })
+      .update({ owner_id: PLATFORM_REGISTRAR_ID })
+  })
+
+  it('resolveRootAdminEmails: owner first, default when unset, fail-closed when invalid, deduped with the admin list', () => {
+    expect(resolveRootAdminEmails(undefined, undefined)).toEqual([DEFAULT_ROOT_OWNER_EMAIL])
+    // Set but not an e-mail fails CLOSED: no owner, never the default.
+    expect(resolveRootAdminEmails('', 'not-an-email')).toEqual([])
+    expect(resolveRootAdminEmails('b@y.io', 'not-an-email')).toEqual(['b@y.io'])
+    // Trusted while mailbox proof is enforced (beforeEach)…
+    expect(resolveRootAdminEmails('b@y.io, O@x.io', ' O@x.io ')).toEqual(['o@x.io', 'b@y.io'])
+    // …ignored while verification is degraded; the default owner still counts.
+    delete process.env.REQUIRE_EMAIL_VERIFICATION
+    expect(resolveRootAdminEmails('b@y.io', ' O@x.io ')).toEqual(['b@y.io'])
+    expect(resolveRootAdminEmails('b@y.io', undefined)).toEqual([DEFAULT_ROOT_OWNER_EMAIL, 'b@y.io'])
+  })
+
+  it('fresh deployment: owner signs in after migrations -> boot step makes them root owner + admin + org-admin, no override injected', async () => {
+    const id = await createUser(['user'])
+    process.env.ROOT_OWNER_EMAIL = await emailOf(id)
+    delete process.env.PLATFORM_ROOT_ADMIN_EMAILS
+    const rec = recorder()
+
+    expect((await db('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(
+      PLATFORM_REGISTRAR_ID
+    )
+    const granted = await ensureConfiguredRootAdmins({
+      db,
+      assignOrgAdmin: rec.assignOrgAdmin,
+      ensureOrgInstance: async () => true,
+    })
+
+    expect(granted).toContain(id)
+    expect((await db('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(id)
+    expect(await rootMembership(id)).toMatchObject({ role: 'owner', status: 'active' })
+    expect(await userRoles(id)).toEqual(['user', 'admin'])
+    expect(rec.calls).toContainEqual({ userId: id, orgId: ROOT_ORG_ID })
+  })
+
+  it('existing deployment: second run changes nothing (idempotent)', async () => {
+    const id = await createUser(['user'])
+    process.env.ROOT_OWNER_EMAIL = await emailOf(id)
+    const rec = recorder()
+    const deps = { db, assignOrgAdmin: rec.assignOrgAdmin, ensureOrgInstance: async () => true }
+
+    await ensureConfiguredRootAdmins(deps)
+    await ensureConfiguredRootAdmins(deps)
+
+    expect(await userRoles(id)).toEqual(['user', 'admin'])
+    expect(
+      await db('organization_memberships').where({ user_id: id, organization_id: ROOT_ORG_ID })
+    ).toHaveLength(1)
+    expect((await db('organizations').where({ id: ROOT_ORG_ID }).first()).owner_id).toBe(id)
+  })
+
+  it('owner absent: the registrar is never granted anything and keeps no new authority', async () => {
+    process.env.ROOT_OWNER_EMAIL = `nobody-${uuidv4().slice(0, 8)}@test.local`
+    const rec = recorder()
+
+    const granted = await ensureConfiguredRootAdmins({
+      db,
+      assignOrgAdmin: rec.assignOrgAdmin,
+      ensureOrgInstance: async () => true,
+    })
+
+    expect(granted).toEqual([])
+    expect(rec.calls.map(c => c.userId)).not.toContain(PLATFORM_REGISTRAR_ID)
+  })
+
+  it('registrar already recorded as owner is repaired to the real owner once they exist', async () => {
+    const early = await createUser(['user']) // an older, unrelated user
+    const id = await createUser(['user'])
+    process.env.ROOT_OWNER_EMAIL = await emailOf(id)
+    await db('organizations').where({ id: ROOT_ORG_ID }).update({ owner_id: PLATFORM_REGISTRAR_ID })
+
+    await ensureConfiguredRootAdmins({
+      db,
+      assignOrgAdmin: recorder().assignOrgAdmin,
+      ensureOrgInstance: async () => true,
+    })
+
+    const root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
+    expect(root.owner_id).toBe(id)
+    expect(root.owner_id).not.toBe(early)
+  })
+
+  it('a configured admin who signs in FIRST does not take root ownership; the owner adopts it later', async () => {
+    const admin = await createUser(['user'])
+    const owner = await createUser(['user'])
+    const adminEmail = await emailOf(admin)
+    const ownerEmail = await emailOf(owner)
+    process.env.ROOT_OWNER_EMAIL = ownerEmail
+    process.env.PLATFORM_ROOT_ADMIN_EMAILS = adminEmail
+    await db('organizations').where({ id: ROOT_ORG_ID }).update({ owner_id: PLATFORM_REGISTRAR_ID })
+    const deps = { db, assignOrgAdmin: recorder().assignOrgAdmin, ensureOrgInstance: async () => true }
+
+    // Owner's row not present yet: simulate by listing only the admin as existing
+    await promoteConfiguredRootAdmins(db, [adminEmail], ownerEmail)
+    let root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
+    expect(root.owner_id).toBe(PLATFORM_REGISTRAR_ID) // admin promoted, NOT owner
+    expect(await userRoles(admin)).toContain('admin')
+
+    await ensureConfiguredRootAdmins(deps)
+    root = await db('organizations').where({ id: ROOT_ORG_ID }).first()
+    expect(root.owner_id).toBe(owner)
   })
 })
