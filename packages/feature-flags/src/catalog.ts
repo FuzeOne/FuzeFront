@@ -35,6 +35,8 @@ export interface FlagDescriptor {
  * constants here. Server-only flags live in their own slice's flags.ts.
  */
 export const FLAG_KEYS = {
+  /** Release gate for the embedded FuzeAgent task orchestration tab. */
+  FUZEAGENT_TAB_TASKS: 'fuzeagent.tab.tasks',
   ACCOUNT_SECURITY_HUB: 'fuzefront.account-security.hub',
   /**
    * FFRNT-140 — password reset / change-password / set-first-password UI
@@ -373,6 +375,7 @@ export const PLAN_FLAGS = {
 } as const;
 
 export const WEB_EXPOSED_FLAGS: readonly FlagDescriptor[] = [
+  { key: FLAG_KEYS.FUZEAGENT_TAB_TASKS, type: 'release', default: false },
   { key: FLAG_KEYS.ACCOUNT_SECURITY_HUB, type: 'release', default: false },
   // FFRNT-140/141/362 — read in the browser via `useFlag()` (authenticated
   // surfaces) and the pre-auth override (/reset, /login/mfa step-up).

@@ -34,6 +34,7 @@ on:
             devportal           — fuzefront.devportal.enabled (100%): gates developers.fuzefront.com sign-in; GA per owner decision 2026-10-18
             config-management   — fuzefront.config.management-console + .key-catalog + .secrets-audit (100%): Configuration Management Console UI (EPIC-19). Web-exposed; requires the catalog-registering build (#1571) deployed.
             account-security    — fuzefront.account-security.hub (100%): the Account Security hub UI (profile menu → Settings: password, MFA, devices/sessions, connected accounts). Web-exposed; consumes the existing security-service APIs.
+            agent-tasks         — fuzeagent.tab.tasks (100%): expose only the embedded FuzeAgent Tasks tab through the authenticated host feature-flag bridge.
             all-flags           — owner-directed bulk GA: 28 flags to 100% = 26 release flags (incl. the 3 config-management flags) + 2 ops-kill-switches (created as type=kill-switch; ON = healthy). Excludes per-org / env-driven / unverified flags (billing authz-enabled + plan-flag-sync, selection-lists.shared-lists, auth.experience, billing plan-tier permission flags).
         required: true
         default: billing-portal
@@ -52,6 +53,7 @@ on:
           - billing-plan-flag-sync
           - config-management
           - account-security
+          - agent-tasks
           - all-flags
       rollout:
         description: 'selection-lists ONLY — flexibleRollout percentage 1-100 (staged ramp 10 -> 25 -> 50 -> 100). Ignored by other sets.'
@@ -359,6 +361,13 @@ jobs:
               "Release flag (web-exposed). ON surfaces the Account Security hub at /account/security (profile menu → Settings): password, MFA, devices/sessions, connected accounts. Consumes existing security-service APIs. GA per owner decision 2026-10-26 (izzy). Owner: feature-flags-engineer. Removal: hub GA at 100% for 30 days."
           }
 
+          # ── FuzeAgent Tasks tab ────────────────────────────────────────────
+          # Web-exposed release flag; this set enables only this optional tab.
+          apply_agent_tasks() {
+            enable_ga "fuzeagent.tab.tasks" \
+              "Release flag (web-exposed). Shows only the persisted Tasks tab in embedded FuzeAgent, using the authenticated FuzeFront host evaluation through the platform bridge. Owner: fuzeagent-team. Removal: once Tasks is GA and its OFF path is removed."
+          }
+
           # ── Selection Lists (CREATE ONLY) ───────────────────────────────────
           # Release flags, default OFF (packages/feature-flags/flag-registry.yaml).
           # Reuses create_only: creates the flags if absent (409 = already exists,
@@ -437,6 +446,7 @@ jobs:
             devportal)           apply_devportal ;;
             config-management)   apply_config_management ;;
             account-security)    apply_account_security ;;
+            agent-tasks)         apply_agent_tasks ;;
             all-flags)           apply_all_flags ;;
             *)                   echo "::error::Unknown flags set: $FLAGS_SET"; exit 1 ;;
           esac
@@ -521,6 +531,8 @@ jobs:
               check_flag "fuzefront.config.secrets-audit" ;;
             account-security)
               check_flag "fuzefront.account-security.hub" ;;
+            agent-tasks)
+              check_flag "fuzeagent.tab.tasks" ;;
             selection-lists-create)
               check_flag "fuzefront.selection-lists.service"
               check_flag "fuzefront.selection-lists.seed-defaults"

@@ -77,6 +77,11 @@ export interface FuzeFrontBridge {
   /** Navigate through the host router so federated in-app links update portal state. */
   navigate(path: string): void
   socket: BridgeSocket
+  /** Authenticated host-evaluated flags for embedded applications. */
+  features: {
+    isEnabled(key: string): boolean
+    subscribe(listener: (flags: Readonly<Record<string, boolean>>) => void): () => void
+  }
 }
 
 export interface BridgeSocket {
@@ -116,6 +121,8 @@ class PlatformBridge implements FuzeFrontBridge {
   private accountListeners = new Set<(user: { id: string; email: string; roles: string[] } | null) => void>()
   private toasts: Toast[] = []
   private toastListeners = new Set<(toasts: Toast[]) => void>()
+  private featureFlags: Record<string, boolean> = {}
+  private featureListeners = new Set<(flags: Readonly<Record<string, boolean>>) => void>()
   private timers = new Map<string, ReturnType<typeof setTimeout>>()
   private handlers: BridgeHandlers = {
     onMenuAdd: () => {},
@@ -180,6 +187,25 @@ class PlatformBridge implements FuzeFrontBridge {
         )
       }
     }
+  }
+
+  /** Host pushes server-evaluated, web-exposed flags here for federated apps. */
+  setFeatureFlags(flags: Readonly<Record<string, boolean>>) {
+    this.featureFlags = Object.fromEntries(
+      Object.entries(flags).map(([key, enabled]) => [key, enabled === true])
+    )
+    this.featureListeners.forEach(listener => listener(this.featureFlags))
+  }
+
+  features = {
+    isEnabled: (key: string) => this.featureFlags[key] === true,
+    subscribe: (listener: (flags: Readonly<Record<string, boolean>>) => void) => {
+      this.featureListeners.add(listener)
+      listener(this.featureFlags)
+      return () => {
+        this.featureListeners.delete(listener)
+      }
+    },
   }
 
   getContext() {

@@ -20,7 +20,7 @@ import { useT } from '@fuzefront/i18n'
 import { installBridge, bridge } from './platform/bridge'
 import { resolveFederatedTenantId } from './platform/tenantContext'
 import { AppRegistryProvider } from './platform/appRegistry'
-import { FeatureFlagProvider, useFlag, useFlagState } from './platform/featureFlags'
+import { FeatureFlagProvider, useFeatureFlagMap, useFlag, useFlagState } from './platform/featureFlags'
 import StandaloneAppSurface from './components/StandaloneAppSurface'
 import ApplicationsPage from './pages/ApplicationsPage'
 import AddApplicationPage from './pages/AddApplicationPage'
@@ -360,6 +360,11 @@ function SharedListsHost({ children }: { children: ReactNode }) {
 function AppContent() {
   const { isAuthenticated, user } = useCurrentUser()
   const { pathname: currentPath } = useLocation()
+  const featureFlags = useFeatureFlagMap()
+
+  useEffect(() => {
+    bridge.setFeatureFlags(featureFlags)
+  }, [featureFlags])
 
   // Public route: invitation accept page — handle before auth check
   if (currentPath.startsWith('/invitations/')) {

@@ -96,4 +96,21 @@ describe('PlatformBridge org and account switch events', () => {
 
     expect(onNavigate).toHaveBeenCalledWith('/app/fuzequality/repositories')
   })
+
+  it('exposes host-evaluated feature flags and notifies embedded apps on updates', () => {
+    const listener = vi.fn()
+    const unsubscribe = bridge.features.subscribe(listener)
+
+    expect(bridge.features.isEnabled('fuzeagent.tab.tasks')).toBe(false)
+    bridge.setFeatureFlags({ 'fuzeagent.tab.tasks': true, 'other.flag': 'true' as unknown as boolean })
+
+    expect(bridge.features.isEnabled('fuzeagent.tab.tasks')).toBe(true)
+    expect(bridge.features.isEnabled('other.flag')).toBe(false)
+    expect(listener).toHaveBeenLastCalledWith({ 'fuzeagent.tab.tasks': true, 'other.flag': false })
+
+    bridge.setFeatureFlags({ 'fuzeagent.tab.tasks': false })
+    expect(bridge.features.isEnabled('fuzeagent.tab.tasks')).toBe(false)
+    expect(listener).toHaveBeenLastCalledWith({ 'fuzeagent.tab.tasks': false })
+    unsubscribe()
+  })
 })
